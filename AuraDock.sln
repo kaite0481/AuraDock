@@ -1,0 +1,28 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuraDock", "AuraDock\AuraDock.csproj", "{A4A603D1-9663-4113-BBED-1383F8DB4BE8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AuraDockInstaller", "AuraDockInstaller\AuraDockInstaller.csproj", "{69DFFC17-5D53-4EDD-A3F5-DA243A7DCCEF}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{A4A603D1-9663-4113-BBED-1383F8DB4BE8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A4A603D1-9663-4113-BBED-1383F8DB4BE8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A4A603D1-9663-4113-BBED-1383F8DB4BE8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A4A603D1-9663-4113-BBED-1383F8DB4BE8}.Release|Any CPU.Build.0 = Release|Any CPU
+		{69DFFC17-5D53-4EDD-A3F5-DA243A7DCCEF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{69DFFC17-5D53-4EDD-A3F5-DA243A7DCCEF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{69DFFC17-5D53-4EDD-A3F5-DA243A7DCCEF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{69DFFC17-5D53-4EDD-A3F5-DA243A7DCCEF}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

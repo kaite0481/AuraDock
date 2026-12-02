@@ -1,0 +1,40 @@
+# Visual Studio / Rider / IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# .NET Build Outputs
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Bb]uild/
+bld/
+publish_fw/
+dist/
+artifacts/
+
+# Generated Installer Payload (rebuilt by build.ps1)
+AuraDockInstaller/AuraDockPayload.zip
+*Setup*.exe
+
+# Runtime User Config, Logs & Cache
+config.json
+error.log
+preview_error.log
+icon_cache/
+ttb/
+wallpapers/
+
+# OS Thumbnails & Temp
+Thumbs.db
+desktop.ini
+*.tmp
+*.log
+*.part

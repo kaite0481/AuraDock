@@ -1,0 +1,57 @@
+<svc:WidgetWindowBase x:Class="AuraDock.Views.ClockWindow"
+                      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                      xmlns:svc="clr-namespace:AuraDock.Services"
+                      Title="AuraDock Clock"
+                      WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+                      ShowInTaskbar="False" ResizeMode="NoResize" Topmost="False"
+                      SizeToContent="WidthAndHeight" UseLayoutRounding="True" SnapsToDevicePixels="True">
+
+    <Grid x:Name="Root" Background="#01000000" Margin="26,14,26,18" MouseLeftButtonDown="Root_MouseLeftButtonDown">
+        <Grid x:Name="Scaler">
+            <TextBlock x:Name="WeekdayText"
+                       FontFamily="pack://application:,,,/Assets/Fonts/#Great Vibes, Alex Brush, Segoe Script"
+                       FontSize="116"
+                       Foreground="White"
+                       Opacity="0.48"
+                       Padding="24,6,24,12"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       TextAlignment="Center"
+                       IsHitTestVisible="False">
+                <TextBlock.Effect>
+                    <DropShadowEffect Color="Black" BlurRadius="10" ShadowDepth="2" Direction="270" Opacity="0.45" />
+                </TextBlock.Effect>
+            </TextBlock>
+
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0" IsHitTestVisible="False">
+                <TextBlock x:Name="TimeText"
+                           FontFamily="Segoe UI Light, Segoe UI"
+                           FontWeight="Light"
+                           FontSize="54"
+                           Foreground="White"
+                           Opacity="0.96"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center">
+                    <TextBlock.Effect>
+                        <DropShadowEffect Color="Black" BlurRadius="7" ShadowDepth="1" Direction="270" Opacity="0.55" />
+                    </TextBlock.Effect>
+                </TextBlock>
+
+                <TextBlock x:Name="DateText"
+                           FontFamily="Segoe UI"
+                           FontWeight="Normal"
+                           FontSize="17"
+                           Foreground="White"
+                           Opacity="0.92"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           Margin="0,0,0,0">
+                    <TextBlock.Effect>
+                        <DropShadowEffect Color="Black" BlurRadius="6" ShadowDepth="1" Direction="270" Opacity="0.55" />
+                    </TextBlock.Effect>
+                </TextBlock>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</svc:WidgetWindowBase>

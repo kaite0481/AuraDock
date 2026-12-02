@@ -1,0 +1,17 @@
+<svc:WidgetWindowBase x:Class="AuraDock.Views.ShortWhiteVisualizerWindow"
+                      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                      xmlns:svc="clr-namespace:AuraDock.Services"
+                      xmlns:v="clr-namespace:AuraDock.Views"
+                      Title="AuraDock Visualizer"
+                      WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+                      ShowInTaskbar="False" ResizeMode="NoResize" Topmost="False"
+                      SizeToContent="WidthAndHeight" UseLayoutRounding="True" SnapsToDevicePixels="True">
+
+    <Grid x:Name="Root" Background="#01000000" Margin="10,10,10,10" MouseLeftButtonDown="Root_MouseLeftButtonDown">
+        <Grid.LayoutTransform>
+            <ScaleTransform x:Name="ScaleTx" ScaleX="1" ScaleY="1" />
+        </Grid.LayoutTransform>
+        <v:ShortSpectrumElement x:Name="Bars" />
+    </Grid>
+</svc:WidgetWindowBase>

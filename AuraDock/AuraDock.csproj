@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\Icons\app.ico</ApplicationIcon>
+    <AssemblyName>AuraDock</AssemblyName>
+    <RootNamespace>AuraDock</RootNamespace>
+    <Version>4.4.0</Version>
+    <AssemblyVersion>4.4.0.0</AssemblyVersion>
+    <FileVersion>4.4.0.0</FileVersion>
+    <Product>AuraDock</Product>
+    <AssemblyTitle>AuraDock</AssemblyTitle>
+    <Company>AuraDock</Company>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <DebugType>none</DebugType>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NAudio" Version="2.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 内嵌 TranslucentTB 便携版（GPL-3.0） -->
+    <EmbeddedResource Include="Assets\TranslucentTB\TranslucentTB-portable-x64.zip" />
+    <EmbeddedResource Include="Assets\TranslucentTB\LICENSE.md" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\Fonts\GreatVibes-Regular.ttf" />
+    <Resource Include="Assets\Fonts\AlexBrush-Regular.ttf" />
+    <Resource Include="Assets\Icons\app.ico" />
+    <Resource Include="Assets\Images\support_wechat_qr.png" />
+  </ItemGroup>
+
+</Project>
