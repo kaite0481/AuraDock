@@ -22,7 +22,7 @@
 | **🌌 云端动态壁纸库** | 控制中心左上角一键向左展开 **580px 壁纸抽屉**：内置国内直连云端视频壁纸源（Sucrose Store + Mixkit 备源）与中文搜索/分类筛选，点击即按需断点下载并在桌面底层流畅播放；亦支持导入本地 `.mp4 / .wmv / .mov / .jpg / .png / .webp`。 |
 | **🎬 Win11 24H2/25H2 原生桌面引擎** | 针对 Windows 11 RaisedDesktop (`WS_EX_NOREDIRECTIONBITMAP`) 与经典 Win10 `WorkerW` 分别适配原生分层宿主窗口，基于 Media Foundation 硬解渲染、鼠标完全穿透、全屏/最大化应用自动暂停省资源、Explorer 重启自愈。 |
 | **🕰️ 手写花体时钟 & 🔊 双音频律动** | 内置 Great Vibes / Alex Brush 手写英/中日期时钟；配备**短白色圆点音频条**与**长条紫青霓虹频谱**，共享单路 NAudio WASAPI 回路采集（双关闭时自动停采，零额外占用）。 |
-| **🪟 任务栏透明 & 双击隐藏图标** | 内嵌便携版 TranslucentTB 引擎，智能检测透明注入（支持关闭 / 全透明 / 毛玻璃 / 动态四档，避免无谓闪屏）并提供一键刷新；支持桌面空白处双击隐藏/显示桌面图标（异常或正常退出自动恢复）。 |
+| **🪟 任务栏透明 & 双击隐藏图标** | **双引擎自适应**：Win11 走内嵌便携版 TranslucentTB 的 TAP 注入（智能检测，避免无谓闪屏，支持一键刷新）；**Win10 走原生 `SetWindowCompositionAttribute` 合成，无需注入、不重启资源管理器**。两平台均支持关闭 / 全透明 / 毛玻璃 / 动态四档；支持桌面空白处双击隐藏/显示桌面图标（异常或正常退出自动恢复）。 |
 | **🫧 仿 iOS 触感音效 & 像素萌宠打赏页** | 控制中心支持任务栏显示与最小化，操作配备 7~56ms 程序化合成为主的轻柔触感音效与弹簧回弹动效；顶部内置低调精致的「支持作者」弹窗与可戳动跳跃的像素萌宠乐园。 |
 
 ---
@@ -61,8 +61,10 @@
 ### 方式二：从源码编译构建 · Build from Source
 
 **环境要求**
-- Windows 10 / Windows 11 (x64)
+- Windows 10 (1809+) / Windows 11 (x64)
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)（建议 8.0.x）
+
+> **任务栏透明实现说明**：Win11 22000+ 的任务栏是 XAML 岛，需借助 TranslucentTB 的 TAP 注入；Win10 的任务栏是传统 Win32 窗口，直接调用 `SetWindowCompositionAttribute` 即可，无需注入、无需重启 explorer。程序通过 `RtlGetVersion` 读取真实 Build 号自动分流。
 
 **一键编译并打包单文件安装器**
 ```powershell

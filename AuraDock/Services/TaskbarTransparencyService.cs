@@ -10,7 +10,12 @@ using System.Windows.Threading;
 namespace AuraDock.Services;
 
 /// <summary>
-/// 任务栏透明：托管内嵌的 TranslucentTB 便携版（GPL-3.0）。
+/// 任务栏透明：按系统版本分流。
+///   Windows 10 (Build &lt; 22000)：任务栏是传统 Win32 窗口，走 LegacyTaskbarAccentService（纯 SWCA，
+///                                  不启动 TranslucentTB、不重启 explorer）；
+///   Windows 11 (Build &gt;= 22000)：任务栏是 XAML 岛，走内嵌 TranslucentTB 便携版的 TAP 注入。
+///
+/// Win11 路径：托管内嵌的 TranslucentTB 便携版（GPL-3.0）。
 /// 智能判断 + 手动刷新模式：
 ///   1) 先启动引擎并等待约 2 秒检测 explorer.exe 是否已自动注入 ExplorerTAP.dll；
 ///   2) 若已注入则零打扰直接生效（不杀资源管理器、不关用户文件夹窗口）；
@@ -20,6 +25,52 @@ namespace AuraDock.Services;
 public sealed class TaskbarTransparencyService : IDisposable
 {
     public static TaskbarTransparencyService Instance { get; } = new();
+
+    #region 系统版本
+
+    [DllImport("ntdll.dll", SetLastError = true)]
+    private static extern int RtlGetVersion(ref OSVERSIONINFOEXW versionInfo);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct OSVERSIONINFOEXW
+    {
+        public int dwOSVersionInfoSize;
+        public int dwMajorVersion;
+        public int dwMinorVersion;
+        public int dwBuildNumber;
+        public int dwPlatformId;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+        public string szCSDVersion;
+        public ushort wServicePackMajor;
+        public ushort wServicePackMinor;
+        public ushort wSuiteMask;
+        public byte wProductType;
+        public byte wReserved;
+    }
+
+    private static int? _build;
+
+    /// <summary>真实系统 Build 号（绕过 manifest 兼容性声明，用 RtlGetVersion）。</summary>
+    public static int OsBuild
+    {
+        get
+        {
+            if (_build.HasValue) return _build.Value;
+            try
+            {
+                var info = new OSVERSIONINFOEXW { dwOSVersionInfoSize = Marshal.SizeOf<OSVERSIONINFOEXW>() };
+                if (RtlGetVersion(ref info) == 0) { _build = info.dwBuildNumber; return _build.Value; }
+            }
+            catch { }
+            _build = Environment.OSVersion.Version.Build;
+            return _build.Value;
+        }
+    }
+
+    /// <summary>Windows 10（含 1809~22H2）走 SWCA 分支；Win11 22000+ 走 TAP 分支。</summary>
+    public static bool IsWindows10 => OsBuild < 22000;
+
+    #endregion
 
     private const string TtbVersion = "2026.4";
     private const string ZipResource = "AuraDock.Assets.TranslucentTB.TranslucentTB-portable-x64.zip";
@@ -149,6 +200,15 @@ public sealed class TaskbarTransparencyService : IDisposable
 
     public event Action? StatusChanged;
 
+    private TaskbarTransparencyService()
+    {
+        // Win10 分支的状态变化转发给面板
+        LegacyTaskbarAccentService.Instance.StatusChanged += () =>
+        {
+            if (IsWindows10) SetStatus(LegacyTaskbarAccentService.Instance.Status);
+        };
+    }
+
     private static string BaseDir => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AuraDock", "ttb");
     private static string ExePath => Path.Combine(BaseDir, ExeName);
@@ -159,6 +219,15 @@ public sealed class TaskbarTransparencyService : IDisposable
 
     public void Apply(string mode, bool force = false)
     {
+        // Windows 10：任务栏是传统 Win32 窗口，直接走 SWCA，无需 TranslucentTB / explorer 重启
+        if (IsWindows10)
+        {
+            _mode = Normalize(mode);
+            LegacyTaskbarAccentService.Instance.Apply(_mode);
+            SetStatus(LegacyTaskbarAccentService.Instance.Status);
+            return;
+        }
+
         var m = Normalize(mode);
 
         if (!force && m == _mode && (m == "Off" ? _proc == null : IsEngineRunning()))
@@ -222,6 +291,13 @@ public sealed class TaskbarTransparencyService : IDisposable
     /// <summary>手动按钮触发：重启资源管理器并重新应用当前透明档位。</summary>
     public void RestartExplorerAndReapply()
     {
+        if (IsWindows10)
+        {
+            LegacyTaskbarAccentService.Instance.RestartExplorerAndReapply();
+            SetStatus(LegacyTaskbarAccentService.Instance.Status);
+            return;
+        }
+
         if (_disposed || _restartingExplorer) return;
 
         if (_mode == "Off")
@@ -776,6 +852,7 @@ public sealed class TaskbarTransparencyService : IDisposable
     public void Dispose()
     {
         _disposed = true;
+        try { LegacyTaskbarAccentService.Instance.Dispose(); } catch { }
         _watch?.Stop();
         _welcomeTimer?.Stop();
         _probeTimer?.Stop();

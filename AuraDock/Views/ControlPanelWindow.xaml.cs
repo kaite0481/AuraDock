@@ -88,7 +88,9 @@ public partial class ControlPanelWindow : Window
         FooterText.ToolTip = Host.ConfigStore.FilePath;
         EnableTransparencyBtn.Visibility =
             TaskbarTransparencyService.SystemTransparencyEnabled() ? Visibility.Collapsed : Visibility.Visible;
-        RestartExplorerBtn.Visibility = Cfg.TaskbarMode == "Off" ? Visibility.Collapsed : Visibility.Visible;
+        // Win10 走 SWCA，无需重启资源管理器，隐藏该按钮
+        RestartExplorerBtn.Visibility = (Cfg.TaskbarMode == "Off" || TaskbarTransparencyService.IsWindows10)
+            ? Visibility.Collapsed : Visibility.Visible;
         WallpaperDrawer?.SyncPlaybackBar();
     }
 
@@ -107,7 +109,9 @@ public partial class ControlPanelWindow : Window
 
         HoverEffectBtn.Content = DockEffects.NameOf(Cfg.Dock.HoverEffect);
         TaskbarStatus.Text = TaskbarTransparencyService.Instance.Status;
-        RestartExplorerBtn.Visibility = Cfg.TaskbarMode == "Off" ? Visibility.Collapsed : Visibility.Visible;
+        // Win10 走 SWCA，无需重启资源管理器，隐藏该按钮
+        RestartExplorerBtn.Visibility = (Cfg.TaskbarMode == "Off" || TaskbarTransparencyService.IsWindows10)
+            ? Visibility.Collapsed : Visibility.Visible;
         DateFormatBtn.Content = Cfg.Clock.DateFormat == "zh" ? "中文 · 6月30日" : "英文 · 30 June";
         ShortModeBtn.Content = Cfg.ShortVisualizer.GrowthMode == "symmetric" ? "双向居中" : "向上生长";
         LongModeBtn.Content = Cfg.LongVisualizer.GrowthMode == "symmetric" ? "双向居中" : "向上生长";

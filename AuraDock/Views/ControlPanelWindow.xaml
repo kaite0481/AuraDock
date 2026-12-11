@@ -1372,7 +1372,7 @@
                                              Style="{StaticResource Seg}" Checked="TaskbarMode_Checked" />
                             </UniformGrid>
                             <TextBlock Style="{StaticResource CardSub}" FontSize="9.5" TextWrapping="Wrap" Margin="0,5,0,0"
-                                       Text="智能检测透明注入：正常直接生效不闪屏，必要时自动或点「刷新任务栏」重启资源管理器" />
+                                       Text="Win11 智能检测注入：正常直接生效；Win10 走原生合成，无需重启资源管理器" />
 
                             <Border Height="1" Background="#14FFFFFF" Margin="0,8" />
 
