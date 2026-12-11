@@ -83,7 +83,7 @@ public partial class ControlPanelWindow : Window
         }
 
         var ver = Assembly.GetExecutingAssembly().GetName().Version;
-        string verText = ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v4.4.0";
+        string verText = ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v4.4.1";
         FooterText.Text = $"{verText} · 配置：{Host.ConfigStore.FilePath}";
         FooterText.ToolTip = Host.ConfigStore.FilePath;
         EnableTransparencyBtn.Visibility =

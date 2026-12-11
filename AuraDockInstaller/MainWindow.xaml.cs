@@ -17,7 +17,7 @@ namespace AuraDockSetup;
 public partial class MainWindow : Window
 {
     private const string AppName = "AuraDock";
-    private const string AppVersion = "4.4.0";
+    private const string AppVersion = "4.4.1";
     private const string UninstallRegKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\AuraDock";
     private const string RunRegKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ExitEventName = @"Local\AuraDock_Exit_9F2A";
