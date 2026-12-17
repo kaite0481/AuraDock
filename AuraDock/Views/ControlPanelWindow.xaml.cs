@@ -7,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using AuraDock.Models;
 using AuraDock.Services;
+using Microsoft.Win32;
 
 namespace AuraDock.Views;
 
@@ -26,14 +27,20 @@ public partial class ControlPanelWindow : Window
         Loaded += (_, _) =>
         {
             RefreshFromConfig();
+            ApplyWorkAreaBounds();
             CenterOnScreen();
             if (Cfg.Wallpaper.SidebarOpen)
                 OpenWallpaperDrawer();
         };
 
         TaskbarTransparencyService.Instance.StatusChanged += OnTaskbarStatusChanged;
+        SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
         // 关闭时退订静态事件，彻底消除控制面板关闭后无法被 GC 回收的内存泄漏
-        Closed += (_, _) => TaskbarTransparencyService.Instance.StatusChanged -= OnTaskbarStatusChanged;
+        Closed += (_, _) =>
+        {
+            TaskbarTransparencyService.Instance.StatusChanged -= OnTaskbarStatusChanged;
+            SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        };
     }
 
     public void RefreshFromConfig()
@@ -83,7 +90,7 @@ public partial class ControlPanelWindow : Window
         }
 
         var ver = Assembly.GetExecutingAssembly().GetName().Version;
-        string verText = ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v4.4.2";
+        string verText = ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v4.4.3";
         FooterText.Text = $"{verText} · 配置：{Host.ConfigStore.FilePath}";
         FooterText.ToolTip = Host.ConfigStore.FilePath;
         EnableTransparencyBtn.Visibility =
@@ -549,12 +556,41 @@ public partial class ControlPanelWindow : Window
     {
         if (_centered) return;
         _centered = true;
+        ApplyWorkAreaBounds();
         UpdateLayout();
         var wa = SystemParameters.WorkArea;
         double w = ActualWidth > 1 ? ActualWidth : PanelWidth;
         double h = ActualHeight > 1 ? ActualHeight : 600;
-        Left = wa.Left + (wa.Width - w) / 2;
-        Top = wa.Top + Math.Max(20, (wa.Height - h) / 2);
+        Left = wa.Left + Math.Max(0, (wa.Width - w) / 2);
+        Top = wa.Top + Math.Max(8, (wa.Height - h) / 2);
+    }
+
+    private void ApplyWorkAreaBounds()
+    {
+        var wa = SystemParameters.WorkArea;
+        double maxWinHeight = Math.Max(460, Math.Min(880, wa.Height - 16));
+        MaxHeight = maxWinHeight;
+        // 标题栏 54px + 上下边框与余量，避免在 768p 等小屏下裁切顶部或底部，1080p 及以上保持 800
+        ContentScrollViewer.MaxHeight = Math.Max(260, Math.Min(800, maxWinHeight - 60));
+        if (_drawerOpen)
+        {
+            WallpaperDrawerHost.Height = Math.Max(460, Math.Min(DrawerMaxHeight, Math.Min(wa.Height - 48, maxWinHeight - 8)));
+        }
+    }
+
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (!IsLoaded) return;
+            ApplyWorkAreaBounds();
+            UpdateLayout();
+            var wa = SystemParameters.WorkArea;
+            double w = ActualWidth > 1 ? ActualWidth : PanelWidth;
+            double h = ActualHeight > 1 ? ActualHeight : 600;
+            Left = Math.Max(wa.Left, Math.Min(Left, wa.Right - w));
+            Top = Math.Max(wa.Top + 4, Math.Min(Top, wa.Bottom - h));
+        }));
     }
 
     #region v4.4 左侧云端动态壁纸库抽屉
@@ -610,7 +646,7 @@ public partial class ControlPanelWindow : Window
             double right = Left + (ActualWidth > 1 ? ActualWidth : PanelWidth);
             double openW = PanelWidth + DrawerExtra;
 
-            WallpaperDrawerHost.Height = Math.Max(520, Math.Min(DrawerMaxHeight, wa.Height - 48));
+            WallpaperDrawerHost.Height = Math.Max(460, Math.Min(DrawerMaxHeight, Math.Min(wa.Height - 48, MaxHeight - 8)));
             WallpaperDrawerHost.Visibility = Visibility.Visible;
             WallpaperDrawerDivider.Visibility = Visibility.Visible;
             DrawerAnimHost.Opacity = 0;

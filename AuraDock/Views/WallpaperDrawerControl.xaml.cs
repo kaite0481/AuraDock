@@ -69,6 +69,7 @@ public partial class WallpaperDrawerControl : UserControl
     public async void OnDrawerOpened()
     {
         SyncPlaybackBar();
+        UpdateSourceStatusUi();
         if (!_initialized)
         {
             _initialized = true;
@@ -453,6 +454,107 @@ public partial class WallpaperDrawerControl : UserControl
         await QueryPageAsync(reset: true);
     }
 
+    private void UpdateSourceStatusUi()
+    {
+        bool hasCustom = WallpaperCatalogService.Instance.HasCustomCatalog ||
+                         WallpaperCatalogService.Instance.HasCustomMirror;
+        HeaderSubText.Text = hasCustom ? "国内高速源 · 多线程" : "多线程直连加速";
+        SourceBtn.Foreground = new SolidColorBrush(hasCustom
+            ? Color.FromRgb(0x4A, 0xDE, 0x80)
+            : Color.FromRgb(0xC9, 0xD0, 0xDE));
+        SourceBtn.BorderBrush = new SolidColorBrush(hasCustom
+            ? Color.FromArgb(0x66, 0x4A, 0xDE, 0x80)
+            : Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF));
+    }
+
+    private void SourceBtn_Click(object sender, RoutedEventArgs e)
+    {
+        UiFeedbackService.PlayTap();
+        if (SourceOverlay.Visibility == Visibility.Visible)
+        {
+            SourceOverlay.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        CustomCatalogBox.Text = Cfg.Wallpaper.CustomCatalogUrl ?? string.Empty;
+        CustomMirrorBox.Text = Cfg.Wallpaper.CustomMirrorBaseUrl ?? string.Empty;
+        SourceOverlay.Visibility = Visibility.Visible;
+        CustomCatalogBox.Focus();
+        CustomCatalogBox.CaretIndex = CustomCatalogBox.Text.Length;
+    }
+
+    private void SourceCancel_Click(object sender, RoutedEventArgs e)
+    {
+        UiFeedbackService.PlayTap();
+        SourceOverlay.Visibility = Visibility.Collapsed;
+    }
+
+    private async void SourceReset_Click(object sender, RoutedEventArgs e)
+    {
+        UiFeedbackService.PlayTap();
+        CustomCatalogBox.Text = string.Empty;
+        CustomMirrorBox.Text = string.Empty;
+        await ApplyAndReloadSourceAsync(string.Empty, string.Empty, "已恢复默认壁纸源并开启多线程加速");
+    }
+
+    private async void SourceSave_Click(object sender, RoutedEventArgs e)
+    {
+        UiFeedbackService.PlayTap();
+        string catalogUrl = CustomCatalogBox.Text.Trim();
+        string mirrorUrl = CustomMirrorBox.Text.Trim().TrimEnd('/');
+
+        if (!string.IsNullOrEmpty(catalogUrl) && !IsValidHttpUrl(catalogUrl))
+        {
+            ShowToast("目录 URL 必须以 http:// 或 https:// 开头");
+            CustomCatalogBox.Focus();
+            return;
+        }
+        if (!string.IsNullOrEmpty(mirrorUrl) && !IsValidHttpUrl(mirrorUrl))
+        {
+            ShowToast("镜像域名必须以 http:// 或 https:// 开头");
+            CustomMirrorBox.Focus();
+            return;
+        }
+
+        await ApplyAndReloadSourceAsync(catalogUrl, mirrorUrl,
+            string.IsNullOrEmpty(catalogUrl) && string.IsNullOrEmpty(mirrorUrl)
+                ? "已恢复默认壁纸源"
+                : "壁纸源配置已保存并刷新目录");
+    }
+
+    private static bool IsValidHttpUrl(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+        (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
+    private async Task ApplyAndReloadSourceAsync(string catalogUrl, string mirrorUrl, string toastMessage)
+    {
+        SourceOverlay.Visibility = Visibility.Collapsed;
+
+        Cfg.Wallpaper.CustomCatalogUrl = catalogUrl;
+        Cfg.Wallpaper.CustomMirrorBaseUrl = mirrorUrl;
+        Host.ConfigStore.Save(Cfg);
+        WallpaperCatalogService.Instance.ApplySettings(Cfg.Wallpaper);
+        UpdateSourceStatusUi();
+
+        try
+        {
+            SetLoadingState(true, "正在连接新的壁纸源…");
+            await WallpaperCatalogService.Instance.RefreshCatalogAsync();
+            var cats = await WallpaperCatalogService.Instance.GetCategoriesAsync();
+            if (!string.IsNullOrEmpty(catalogUrl) && cats.Any(c => c.Id == WallpaperCatalogService.CustomCategoryId))
+            {
+                _currentCategory = WallpaperCatalogService.CustomCategoryId;
+                Cfg.Wallpaper.LastCategory = _currentCategory;
+                Host.ConfigStore.Save(Cfg);
+            }
+            BuildCategoryTabs(cats);
+        }
+        catch { }
+
+        await QueryPageAsync(reset: true);
+        ShowToast(toastMessage);
+    }
+
     private async void Import_Click(object sender, RoutedEventArgs e)
     {
         UiFeedbackService.PlayTap();
@@ -583,7 +685,7 @@ public partial class WallpaperDrawerControl : UserControl
         vm.IsDownloading = true;
         vm.ProgressRatio = 0;
         vm.ProgressText = "准备中…";
-        vm.SpeedText = string.IsNullOrWhiteSpace(vm.Item.VideoUrl) ? "正在解析视频地址…" : "正在连接下载线路…";
+        vm.SpeedText = string.IsNullOrWhiteSpace(vm.Item.VideoUrl) ? "正在解析视频地址…" : "正在探测多线路加速…";
 
         try
         {
@@ -1086,7 +1188,10 @@ public partial class WallpaperDrawerControl : UserControl
             IsDownloading = true;
             double ratio = Math.Clamp(p.Percentage / 100.0, 0.0, 1.0);
             ProgressRatio = ratio;
-            ProgressText = p.TotalBytes > 0 ? $"{p.Percentage:0}%" : "下载中…";
+            string basePct = p.TotalBytes > 0 ? $"{p.Percentage:0}%" : "下载中";
+            ProgressText = string.IsNullOrWhiteSpace(p.RouteLabel)
+                ? (p.TotalBytes > 0 ? basePct : "下载中…")
+                : $"{basePct} · {p.RouteLabel}";
 
             if (p.TotalBytes is long total && total > 0)
             {

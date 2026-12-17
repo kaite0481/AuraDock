@@ -217,6 +217,7 @@ public partial class App : Application
         // 任务栏透明 + 桌面图标双击 + 动态壁纸设置同步
         TaskbarTransparencyService.Instance.Apply(Config.TaskbarMode);
         DesktopIconService.Instance.SetEnabled(Config.DesktopIconToggle);
+        WallpaperCatalogService.Instance.ApplySettings(Config.Wallpaper);
         WallpaperEngineService.Instance.ApplySettings(Config.Wallpaper);
 
         if (closedAny) ScheduleMemoryTrim();
@@ -388,6 +389,7 @@ public partial class App : Application
     {
         try
         {
+            WallpaperCatalogService.Instance.ApplySettings(Config.Wallpaper);
             WallpaperEngineService.Instance.ApplySettings(Config.Wallpaper);
             if (!Config.Wallpaper.Enabled) return;
 

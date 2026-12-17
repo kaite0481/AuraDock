@@ -17,7 +17,7 @@ namespace AuraDockSetup;
 public partial class MainWindow : Window
 {
     private const string AppName = "AuraDock";
-    private const string AppVersion = "4.4.2";
+    private const string AppVersion = "4.4.3";
     private const string UninstallRegKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\AuraDock";
     private const string RunRegKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ExitEventName = @"Local\AuraDock_Exit_9F2A";
@@ -133,7 +133,7 @@ public partial class MainWindow : Window
             RuntimePillText.Text = "将自动补齐";
             RuntimeDescText.Text = "当前电脑未装 .NET 8，点安装后将通过中国大陆直连多线路自动下载并静默安装（约 55 MB，无需梯子）。";
             StatusText.Text = "安装时会自动为您下载配置微软官方 .NET 8 运行时。";
-            DetailText.Text = "内置 4 条官方直连线路自动容灾与断点续传；运行时安装阶段会弹出一次管理员权限确认。";
+            DetailText.Text = "内置多线路并发加速、低速自动切换与断点续传；运行时安装阶段会弹出一次管理员权限确认。";
         }
     }
 
@@ -292,7 +292,7 @@ public partial class MainWindow : Window
                             double recvMb = info.BytesReceived / 1048576.0;
                             double totalMb = info.TotalBytes / 1048576.0;
                             double mbps = info.SpeedBytesPerSec / 1048576.0;
-                            SpeedText.Text = mbps > 0.01 ? $"{mbps:0.00} MB/s" : "";
+                            SpeedText.Text = mbps >= 0.01 ? $"{mbps:0.00} MB/s" : (info.SpeedBytesPerSec >= 1024 ? $"{info.SpeedBytesPerSec / 1024.0:0} KB/s" : "");
                             DetailText.Text = $"已下载 {recvMb:0.1} / {totalMb:0.1} MB（{pct * 100:0}%） · {info.RouteName}";
                         }
                         else

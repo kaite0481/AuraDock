@@ -1,0 +1,70 @@
+name: Release and Mirror
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build single-file installer
+        shell: powershell
+        run: |
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'v4.4.3' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
+          $versioned = ".\dist\AuraDockSetup_$tag.exe"
+          Copy-Item ".\dist\AuraDockSetup.exe" $versioned -Force
+          Write-Output "VERSION_TAG=$tag" >> $env:GITHUB_ENV
+          Write-Output "ASSET_PATH=$versioned" >> $env:GITHUB_ENV
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            ${{ env.ASSET_PATH }}
+
+      - name: Mirror Release to Gitee (optional for China direct CDN)
+        if: startsWith(github.ref, 'refs/tags/v') && secrets.GITEE_TOKEN != '' && vars.GITEE_REPO != ''
+        shell: powershell
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+          GITEE_REPO: ${{ vars.GITEE_REPO }}
+        run: |
+          $tag = $env:VERSION_TAG
+          $assetPath = (Resolve-Path $env:ASSET_PATH).Path
+          $createUrl = "https://gitee.com/api/v5/repos/$env:GITEE_REPO/releases"
+          $body = @{
+              access_token = $env:GITEE_TOKEN
+              tag_name = $tag
+              name = "AuraDock $tag"
+              body = "AuraDock $tag Windows 10 / 11 (x64) Single-File Installer"
+              target_commitish = "main"
+          } | ConvertTo-Json
+          $rel = Invoke-RestMethod -Uri $createUrl -Method Post -Body $body -ContentType "application/json; charset=utf-8"
+          $uploadUrl = "https://gitee.com/api/v5/repos/$env:GITEE_REPO/releases/$($rel.id)/attach_files"
+          Add-Type -AssemblyName System.Net.Http
+          $http = New-Object System.Net.Http.HttpClient
+          $form = New-Object System.Net.Http.MultipartFormDataContent
+          $form.Add((New-Object System.Net.Http.StringContent($env:GITEE_TOKEN)), "access_token")
+          $fileBytes = [System.IO.File]::ReadAllBytes($assetPath)
+          $fileContent = New-Object System.Net.Http.ByteArrayContent(,$fileBytes)
+          $form.Add($fileContent, "file", [System.IO.Path]::GetFileName($assetPath))
+          $resp = $http.PostAsync($uploadUrl, $form).GetAwaiter().GetResult()
+          $resp.EnsureSuccessStatusCode() | Out-Null
+          Write-Host "Mirrored $tag to Gitee release $($rel.id)"

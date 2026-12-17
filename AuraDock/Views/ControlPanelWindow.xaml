@@ -1113,7 +1113,7 @@
             </Grid>
 
             <!-- 内容 -->
-            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" MaxHeight="800" Padding="14,0,14,0">
+            <ScrollViewer x:Name="ContentScrollViewer" Grid.Row="1" VerticalScrollBarVisibility="Auto" MaxHeight="800" Padding="14,0,14,0">
                 <StackPanel>
 
                     <TextBlock Text="组件" Style="{StaticResource SectionTitle}" />

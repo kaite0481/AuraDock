@@ -9,13 +9,15 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using AuraDock.Models;
 
 namespace AuraDock.Services;
 
 /// <summary>
-/// 壁纸按需下载服务：支持 HTTP Range 断点续传、.part 原子重命名、
-/// 直连优先 + 系统代理双通道回落、实时进度/网速/取消，以及本地壁纸索引 library.json 管理。
+/// 壁纸按需下载服务：支持 8 线程 HTTP/1.1 Range 并发加速、.pdl/.part 原子重命名、
+/// 直连优先 + 低速自动切换系统代理 + 自定义国内 CDN 镜像、实时进度/网速/取消，
+/// 以及本地壁纸索引 library.json 管理。
 /// </summary>
 public sealed class WallpaperDownloadService
 {
@@ -23,6 +25,22 @@ public sealed class WallpaperDownloadService
 
     private const string DefaultUserAgent =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+    private const string SucroseStorePrefix = "https://sucrose.soferity.com/Store";
+    private const long ParallelMinBytes = 2L * 1024 * 1024;
+    private const int DefaultDirectThreads = 8;
+    private const int MixkitMaxThreads = 4;
+    private const int ProxyThreads = 6;
+    private const long SlowBailoutWarmupMs = 3000;
+    private const long SlowBailoutSustainMs = 3500;
+    private const double SlowBailoutThresholdBps = 800.0 * 1024.0;
+    private const int SegmentReadTimeoutMs = 20000;
+
+    private sealed class SlowRouteException : Exception { }
+
+    private static readonly Regex ContentRangeTotalRegex = new(
+        @"bytes\s+\d+-\d+/(\d+)",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
@@ -45,9 +63,12 @@ public sealed class WallpaperDownloadService
     private readonly object _libraryLock = new();
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _activeCts = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, WallpaperDownloadProgress> _progressMap = new(StringComparer.OrdinalIgnoreCase);
+    private volatile string _customMirrorBaseUrl = string.Empty;
 
     internal HttpClient DirectHttp { get; }
     internal HttpClient SystemProxyHttp { get; }
+    internal HttpClient DirectRangeHttp { get; }
+    internal HttpClient ProxyRangeHttp { get; }
 
     public string RootFolder { get; }
     public string MediaFolder { get; }
@@ -68,8 +89,10 @@ public sealed class WallpaperDownloadService
 
         EnsureDirectories();
 
-        DirectHttp = CreateHttpClient(useProxy: false);
-        SystemProxyHttp = CreateHttpClient(useProxy: true);
+        DirectHttp = CreateHttpClient(useProxy: false, automaticDecompression: true);
+        SystemProxyHttp = CreateHttpClient(useProxy: true, automaticDecompression: true);
+        DirectRangeHttp = CreateHttpClient(useProxy: false, automaticDecompression: false);
+        ProxyRangeHttp = CreateHttpClient(useProxy: true, automaticDecompression: false);
     }
 
     internal void EnsureDirectories()
@@ -79,16 +102,66 @@ public sealed class WallpaperDownloadService
         Directory.CreateDirectory(ThumbsFolder);
     }
 
-    private static HttpClient CreateHttpClient(bool useProxy)
+    public void ApplySettings(WallpaperSettings? settings)
+    {
+        var mirror = (settings?.CustomMirrorBaseUrl ?? string.Empty).Trim().TrimEnd('/');
+        if (!Uri.TryCreate(mirror, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            mirror = string.Empty;
+        }
+        _customMirrorBaseUrl = mirror;
+    }
+
+    internal string ApplyMirrorRewrite(string url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return url;
+        var mirror = _customMirrorBaseUrl;
+        if (string.IsNullOrEmpty(mirror)) return url;
+
+        if (url.StartsWith(SucroseStorePrefix, StringComparison.OrdinalIgnoreCase))
+            return mirror + url[SucroseStorePrefix.Length..];
+
+        return url;
+    }
+
+    internal bool IsMirroredUrl(string url)
+    {
+        var mirror = _customMirrorBaseUrl;
+        return !string.IsNullOrEmpty(mirror) &&
+               !string.IsNullOrEmpty(url) &&
+               url.StartsWith(mirror, StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static bool HasSystemProxy(string url)
+    {
+        try
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return false;
+            var proxy = HttpClient.DefaultProxy;
+            if (proxy == null || proxy.IsBypassed(uri)) return false;
+            var proxyUri = proxy.GetProxy(uri);
+            return proxyUri != null && !Uri.Equals(proxyUri, uri);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static HttpClient CreateHttpClient(bool useProxy, bool automaticDecompression = true)
     {
         var handler = new SocketsHttpHandler
         {
             UseProxy = useProxy,
             AllowAutoRedirect = true,
             MaxAutomaticRedirections = 6,
-            ConnectTimeout = TimeSpan.FromSeconds(10),
+            MaxConnectionsPerServer = 16,
+            ConnectTimeout = TimeSpan.FromSeconds(8),
             PooledConnectionLifetime = TimeSpan.FromMinutes(3),
-            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli
+            AutomaticDecompression = automaticDecompression
+                ? (DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli)
+                : DecompressionMethods.None
         };
 
         var client = new HttpClient(handler, disposeHandler: true)
@@ -257,161 +330,72 @@ public sealed class WallpaperDownloadService
                 throw new InvalidOperationException(err);
             }
 
+            string originalUrl = item.VideoUrl;
+            string mirroredUrl = ApplyMirrorRewrite(originalUrl);
+            var urlsToTry = string.Equals(mirroredUrl, originalUrl, StringComparison.OrdinalIgnoreCase)
+                ? new[] { originalUrl }
+                : new[] { mirroredUrl, originalUrl };
+
             string safeId = SanitizeFileName(item.Id);
-            string initialExt = GuessExtension(item.VideoUrl, item.MediaKind);
-            string partPath = Path.Combine(MediaFolder, $"{safeId}{initialExt}.part");
+            string initialExt = GuessExtension(originalUrl, item.MediaKind);
 
-            long existingBytes = 0;
-            if (File.Exists(partPath))
+            string? finalPath = null;
+            Exception? lastErr = null;
+
+            foreach (string url in urlsToTry)
             {
-                try { existingBytes = new FileInfo(partPath).Length; } catch { existingBytes = 0; }
+                bool isDomestic = string.Equals(item.SourceType, "custom", StringComparison.OrdinalIgnoreCase) ||
+                                  IsMirroredUrl(url);
+                try
+                {
+                    finalPath = await DownloadFromUrlWithFailoverAsync(
+                        item, url, safeId, initialExt, isDomestic, progress, token).ConfigureAwait(false);
+                    break;
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    lastErr = ex;
+                }
             }
 
-            HttpResponseMessage response = await SendResilientAsync(() =>
+            if (string.IsNullOrWhiteSpace(finalPath) || !File.Exists(finalPath))
             {
-                var req = new HttpRequestMessage(HttpMethod.Get, item.VideoUrl);
-                if (existingBytes > 0)
-                    req.Headers.Range = new RangeHeaderValue(existingBytes, null);
-                return req;
-            }, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
-
-            if (response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable && existingBytes > 0)
-            {
-                try { File.Delete(partPath); } catch { }
-                existingBytes = 0;
-                response.Dispose();
-                response = await SendResilientAsync(
-                    () => new HttpRequestMessage(HttpMethod.Get, item.VideoUrl),
-                    HttpCompletionOption.ResponseHeadersRead,
-                    token).ConfigureAwait(false);
+                throw lastErr ?? new InvalidOperationException("壁纸下载失败");
             }
 
-            using (response)
+            var fi = new FileInfo(finalPath);
+            var savedItem = item.Clone();
+            savedItem.LocalFilePath = finalPath;
+            savedItem.FileSizeBytes = fi.Length;
+            savedItem.MediaKind = DetectMediaKind(finalPath, item.MediaKind);
+            savedItem.DownloadedAt = DateTime.Now;
+
+            string? cachedThumb = TryGetExistingThumbPath(item.Id, item.ThumbnailUrl);
+            if (!string.IsNullOrWhiteSpace(cachedThumb))
+                savedItem.LocalThumbnailPath = cachedThumb;
+
+            UpsertLibraryItem(savedItem);
+
+            item.LocalFilePath = finalPath;
+            item.FileSizeBytes = fi.Length;
+            item.DownloadedAt = savedItem.DownloadedAt;
+
+            ReportProgress(new WallpaperDownloadProgress
             {
-                if (!response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.PartialContent)
-                {
-                    string err = $"下载失败 (HTTP {(int)response.StatusCode})";
-                    ReportProgress(new WallpaperDownloadProgress
-                    {
-                        WallpaperId = item.Id,
-                        ErrorMessage = err
-                    }, progress);
-                    throw new HttpRequestException(err);
-                }
+                WallpaperId = item.Id,
+                BytesReceived = fi.Length,
+                TotalBytes = fi.Length,
+                Percentage = 100,
+                BytesPerSecond = 0,
+                IsCompleted = true,
+                LocalFilePath = finalPath
+            }, progress);
 
-                var contentType = response.Content.Headers.ContentType?.MediaType ?? string.Empty;
-                if (contentType.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) ||
-                    contentType.StartsWith("application/json", StringComparison.OrdinalIgnoreCase))
-                {
-                    const string err = "下载源返回了无效网页而非视频文件";
-                    ReportProgress(new WallpaperDownloadProgress
-                    {
-                        WallpaperId = item.Id,
-                        ErrorMessage = err
-                    }, progress);
-                    throw new InvalidOperationException(err);
-                }
-
-                bool resumed = response.StatusCode == HttpStatusCode.PartialContent && existingBytes > 0;
-                if (!resumed) existingBytes = 0;
-
-                long? contentLength = response.Content.Headers.ContentLength;
-                long? totalBytes = contentLength.HasValue && contentLength.Value > 0
-                    ? existingBytes + contentLength.Value
-                    : response.Content.Headers.ContentRange?.Length ?? (item.FileSizeBytes > 0 ? item.FileSizeBytes : null);
-
-                string finalExt = RefineExtension(initialExt, contentType, item.MediaKind);
-                string finalPath = Path.Combine(MediaFolder, $"{safeId}{finalExt}");
-
-                await using (var remoteStream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false))
-                await using (var fileStream = new FileStream(
-                    partPath,
-                    resumed ? FileMode.Append : FileMode.Create,
-                    FileAccess.Write,
-                    FileShare.None,
-                    bufferSize: 81920,
-                    useAsync: true))
-                {
-                    var buffer = new byte[81920];
-                    long received = existingBytes;
-                    long windowBytes = 0;
-                    var sw = Stopwatch.StartNew();
-                    long lastReportMs = 0;
-                    double speed = 0;
-
-                    while (true)
-                    {
-                        int read = await remoteStream.ReadAsync(buffer, token).ConfigureAwait(false);
-                        if (read <= 0) break;
-
-                        await fileStream.WriteAsync(buffer.AsMemory(0, read), token).ConfigureAwait(false);
-                        received += read;
-                        windowBytes += read;
-
-                        long nowMs = sw.ElapsedMilliseconds;
-                        if (nowMs - lastReportMs >= 120)
-                        {
-                            double elapsedSec = Math.Max((nowMs - lastReportMs) / 1000.0, 0.05);
-                            double instantSpeed = windowBytes / elapsedSec;
-                            speed = speed <= 0 ? instantSpeed : (speed * 0.65 + instantSpeed * 0.35);
-                            windowBytes = 0;
-                            lastReportMs = nowMs;
-
-                            double pct = totalBytes.HasValue && totalBytes.Value > 0
-                                ? Math.Clamp(received * 100.0 / totalBytes.Value, 0, 99.5)
-                                : 0;
-
-                            ReportProgress(new WallpaperDownloadProgress
-                            {
-                                WallpaperId = item.Id,
-                                BytesReceived = received,
-                                TotalBytes = totalBytes,
-                                Percentage = pct,
-                                BytesPerSecond = speed
-                            }, progress);
-                        }
-                    }
-
-                    await fileStream.FlushAsync(token).ConfigureAwait(false);
-                }
-
-                // 原子重命名 .part -> 最终媒体文件
-                if (File.Exists(finalPath))
-                {
-                    try { File.Delete(finalPath); } catch { }
-                }
-                File.Move(partPath, finalPath, overwrite: true);
-
-                var fi = new FileInfo(finalPath);
-                var savedItem = item.Clone();
-                savedItem.LocalFilePath = finalPath;
-                savedItem.FileSizeBytes = fi.Length;
-                savedItem.MediaKind = DetectMediaKind(finalPath, item.MediaKind);
-                savedItem.DownloadedAt = DateTime.Now;
-
-                string? cachedThumb = TryGetExistingThumbPath(item.Id, item.ThumbnailUrl);
-                if (!string.IsNullOrWhiteSpace(cachedThumb))
-                    savedItem.LocalThumbnailPath = cachedThumb;
-
-                UpsertLibraryItem(savedItem);
-
-                item.LocalFilePath = finalPath;
-                item.FileSizeBytes = fi.Length;
-                item.DownloadedAt = savedItem.DownloadedAt;
-
-                ReportProgress(new WallpaperDownloadProgress
-                {
-                    WallpaperId = item.Id,
-                    BytesReceived = fi.Length,
-                    TotalBytes = fi.Length,
-                    Percentage = 100,
-                    BytesPerSecond = 0,
-                    IsCompleted = true,
-                    LocalFilePath = finalPath
-                }, progress);
-
-                return finalPath;
-            }
+            return finalPath;
         }
         catch (OperationCanceledException)
         {
@@ -438,6 +422,547 @@ public sealed class WallpaperDownloadService
             {
                 try { removed.Dispose(); } catch { }
             }
+        }
+    }
+
+    private async Task<string> DownloadFromUrlWithFailoverAsync(
+        WallpaperItem item,
+        string url,
+        string safeId,
+        string initialExt,
+        bool isDomestic,
+        IProgress<WallpaperDownloadProgress>? progress,
+        CancellationToken token)
+    {
+        bool hasProxy = HasSystemProxy(url);
+        bool bailedForSlowSpeed = false;
+
+        try
+        {
+            return await DownloadSingleRouteAsync(
+                item, url, safeId, initialExt, isDomestic,
+                useProxy: false,
+                allowLowSpeedBailout: hasProxy,
+                progress, token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (SlowRouteException)
+        {
+            bailedForSlowSpeed = true;
+        }
+        catch
+        {
+            if (!hasProxy) throw;
+        }
+
+        // 直连慢速或失败且检测到系统代理可用时，自动切换代理通道
+        try
+        {
+            return await DownloadSingleRouteAsync(
+                item, url, safeId, initialExt, isDomestic,
+                useProxy: true,
+                allowLowSpeedBailout: false,
+                progress, token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            if (!bailedForSlowSpeed) throw;
+            // 若代理通道实际不可用且直连此前仅因慢速退出，则耐心完成直连下载
+            return await DownloadSingleRouteAsync(
+                item, url, safeId, initialExt, isDomestic,
+                useProxy: false,
+                allowLowSpeedBailout: false,
+                progress, token).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<string> DownloadSingleRouteAsync(
+        WallpaperItem item,
+        string url,
+        string safeId,
+        string initialExt,
+        bool isDomestic,
+        bool useProxy,
+        bool allowLowSpeedBailout,
+        IProgress<WallpaperDownloadProgress>? progress,
+        CancellationToken token)
+    {
+        var rangeClient = useProxy ? ProxyRangeHttp : DirectRangeHttp;
+        var streamClient = useProxy ? SystemProxyHttp : DirectHttp;
+
+        var probe = await ProbeRangeAsync(rangeClient, url, token).ConfigureAwait(false);
+        string finalExt = RefineExtension(initialExt, probe.ContentType, item.MediaKind);
+        string finalPath = Path.Combine(MediaFolder, $"{safeId}{finalExt}");
+
+        if (probe.SupportsRange && probe.TotalBytes is long totalBytes && totalBytes >= ParallelMinBytes)
+        {
+            return await DownloadParallelAsync(
+                item, probe.EffectiveUrl, totalBytes, safeId, initialExt, finalPath,
+                isDomestic, useProxy, allowLowSpeedBailout, rangeClient, progress, token).ConfigureAwait(false);
+        }
+
+        return await DownloadSingleStreamAsync(
+            item, url, safeId, initialExt,
+            isDomestic, useProxy, allowLowSpeedBailout, streamClient, progress, token).ConfigureAwait(false);
+    }
+
+    private sealed record ProbeResult(bool SupportsRange, long? TotalBytes, string EffectiveUrl, string ContentType);
+
+    private static async Task<ProbeResult> ProbeRangeAsync(HttpClient client, string url, CancellationToken ct)
+    {
+        using var probeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        probeCts.CancelAfter(TimeSpan.FromSeconds(10));
+
+        using var req = new HttpRequestMessage(HttpMethod.Get, url)
+        {
+            Version = HttpVersion.Version11,
+            VersionPolicy = HttpVersionPolicy.RequestVersionExact
+        };
+        req.Headers.Range = new RangeHeaderValue(0, 0);
+
+        using var resp = await client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, probeCts.Token)
+            .ConfigureAwait(false);
+
+        if (!resp.IsSuccessStatusCode && resp.StatusCode != HttpStatusCode.PartialContent)
+            throw new HttpRequestException($"下载失败 (HTTP {(int)resp.StatusCode})");
+
+        var contentType = resp.Content.Headers.ContentType?.MediaType ?? string.Empty;
+        if (contentType.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) ||
+            contentType.StartsWith("application/json", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("下载源返回了无效网页而非视频文件");
+        }
+
+        string effectiveUrl = resp.RequestMessage?.RequestUri?.AbsoluteUri ?? url;
+
+        if (resp.StatusCode == HttpStatusCode.PartialContent)
+        {
+            long? total = resp.Content.Headers.ContentRange?.Length;
+            if (total is null or <= 0)
+            {
+                var raw = resp.Content.Headers.ContentRange?.ToString();
+                if (!string.IsNullOrWhiteSpace(raw))
+                {
+                    var m = ContentRangeTotalRegex.Match(raw);
+                    if (m.Success && long.TryParse(m.Groups[1].Value, out long parsed) && parsed > 0)
+                        total = parsed;
+                }
+            }
+
+            if (total is > 0)
+                return new ProbeResult(true, total, effectiveUrl, contentType);
+        }
+
+        return new ProbeResult(false, resp.Content.Headers.ContentLength, effectiveUrl, contentType);
+    }
+
+    private async Task<string> DownloadParallelAsync(
+        WallpaperItem item,
+        string url,
+        long totalBytes,
+        string safeId,
+        string initialExt,
+        string finalPath,
+        bool isDomestic,
+        bool useProxy,
+        bool allowLowSpeedBailout,
+        HttpClient client,
+        IProgress<WallpaperDownloadProgress>? progress,
+        CancellationToken ct)
+    {
+        bool isMixkit = Uri.TryCreate(url, UriKind.Absolute, out var parsedUri) &&
+                        parsedUri.Host.Contains("mixkit.co", StringComparison.OrdinalIgnoreCase);
+
+        int maxT = isMixkit ? MixkitMaxThreads : (useProxy ? ProxyThreads : DefaultDirectThreads);
+        int threadCount = Math.Clamp(maxT, 2, (int)Math.Min(maxT, Math.Max(2, totalBytes / (512L * 1024))));
+        string routeLabel = isDomestic
+            ? "国内高速源"
+            : (useProxy ? $"{threadCount}线程代理" : $"{threadCount}线程直连");
+
+        string pdlPath = Path.Combine(MediaFolder, $"{safeId}{initialExt}.pdl");
+        try { if (File.Exists(pdlPath)) File.Delete(pdlPath); } catch { }
+
+        await using (var preAlloc = new FileStream(pdlPath, FileMode.Create, FileAccess.ReadWrite, FileShare.ReadWrite))
+        {
+            preAlloc.SetLength(totalBytes);
+        }
+
+        using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        long totalReceived = 0;
+        long slowBailedFlag = 0;
+        bool finished = false;
+
+        var watchdogTask = Task.Run(async () =>
+        {
+            var sw = Stopwatch.StartNew();
+            long lastReportMs = 0;
+            long lastBytes = 0;
+            double speed = 0;
+            long lowSinceMs = -1;
+
+            ReportProgress(new WallpaperDownloadProgress
+            {
+                WallpaperId = item.Id,
+                BytesReceived = 0,
+                TotalBytes = totalBytes,
+                Percentage = 0,
+                BytesPerSecond = 0,
+                RouteLabel = routeLabel
+            }, progress);
+
+            while (!attemptCts.IsCancellationRequested && !Volatile.Read(ref finished))
+            {
+                try { await Task.Delay(150, attemptCts.Token).ConfigureAwait(false); }
+                catch (OperationCanceledException) { break; }
+
+                long recv = Interlocked.Read(ref totalReceived);
+                long nowMs = sw.ElapsedMilliseconds;
+                double elapsedSec = Math.Max((nowMs - lastReportMs) / 1000.0, 0.05);
+                long delta = Math.Max(0, recv - lastBytes);
+                double instantSpeed = delta / elapsedSec;
+                speed = speed <= 0 ? instantSpeed : (speed * 0.65 + instantSpeed * 0.35);
+                lastBytes = recv;
+                lastReportMs = nowMs;
+
+                double pct = Math.Clamp(recv * 100.0 / totalBytes, 0, 99.5);
+                ReportProgress(new WallpaperDownloadProgress
+                {
+                    WallpaperId = item.Id,
+                    BytesReceived = recv,
+                    TotalBytes = totalBytes,
+                    Percentage = pct,
+                    BytesPerSecond = speed,
+                    RouteLabel = routeLabel
+                }, progress);
+
+                if (allowLowSpeedBailout && nowMs >= SlowBailoutWarmupMs && pct < 75.0)
+                {
+                    if (speed < SlowBailoutThresholdBps)
+                    {
+                        if (lowSinceMs < 0) lowSinceMs = nowMs;
+                        else if (nowMs - lowSinceMs >= SlowBailoutSustainMs)
+                        {
+                            Interlocked.Exchange(ref slowBailedFlag, 1);
+                            try { attemptCts.Cancel(); } catch { }
+                            break;
+                        }
+                    }
+                    else
+                    {
+                        lowSinceMs = -1;
+                    }
+                }
+            }
+        }, CancellationToken.None);
+
+        try
+        {
+            long chunkSize = totalBytes / threadCount;
+            var workers = new Task[threadCount];
+
+            for (int i = 0; i < threadCount; i++)
+            {
+                long start = i * chunkSize;
+                long end = (i == threadCount - 1) ? (totalBytes - 1) : ((i + 1) * chunkSize - 1);
+                workers[i] = DownloadSegmentAsync(
+                    client, url, pdlPath, start, end,
+                    n => Interlocked.Add(ref totalReceived, n),
+                    attemptCts.Token);
+            }
+
+            await Task.WhenAll(workers).ConfigureAwait(false);
+            Volatile.Write(ref finished, true);
+            try { attemptCts.Cancel(); } catch { }
+            await watchdogTask.ConfigureAwait(false);
+
+            var pdlInfo = new FileInfo(pdlPath);
+            if (!pdlInfo.Exists || pdlInfo.Length != totalBytes)
+                throw new IOException("分片合并长度校验失败");
+
+            if (File.Exists(finalPath))
+            {
+                try { File.Delete(finalPath); } catch { }
+            }
+            File.Move(pdlPath, finalPath, overwrite: true);
+            return finalPath;
+        }
+        catch (OperationCanceledException) when (Interlocked.Read(ref slowBailedFlag) == 1 && !ct.IsCancellationRequested)
+        {
+            Volatile.Write(ref finished, true);
+            try { await watchdogTask.ConfigureAwait(false); } catch { }
+            try { if (File.Exists(pdlPath)) File.Delete(pdlPath); } catch { }
+            throw new SlowRouteException();
+        }
+        catch
+        {
+            Volatile.Write(ref finished, true);
+            try { attemptCts.Cancel(); } catch { }
+            try { await watchdogTask.ConfigureAwait(false); } catch { }
+            try { if (File.Exists(pdlPath)) File.Delete(pdlPath); } catch { }
+            throw;
+        }
+    }
+
+    private static async Task DownloadSegmentAsync(
+        HttpClient client,
+        string url,
+        string pdlPath,
+        long segStart,
+        long segEnd,
+        Action<int> onBytesWritten,
+        CancellationToken ct)
+    {
+        long segOffset = segStart;
+        Exception? lastErr = null;
+
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (attempt > 0)
+                await Task.Delay(250 * attempt, ct).ConfigureAwait(false);
+
+            try
+            {
+                using var headerCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                headerCts.CancelAfter(TimeSpan.FromSeconds(10));
+
+                using var req = new HttpRequestMessage(HttpMethod.Get, url)
+                {
+                    Version = HttpVersion.Version11,
+                    VersionPolicy = HttpVersionPolicy.RequestVersionExact
+                };
+                req.Headers.Range = new RangeHeaderValue(segOffset, segEnd);
+
+                using var resp = await client.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, headerCts.Token)
+                    .ConfigureAwait(false);
+
+                if (resp.StatusCode != HttpStatusCode.PartialContent &&
+                    !(segOffset == 0 && resp.IsSuccessStatusCode))
+                {
+                    throw new HttpRequestException($"分片下载状态异常 (HTTP {(int)resp.StatusCode})");
+                }
+
+                var ctMedia = resp.Content.Headers.ContentType?.MediaType ?? string.Empty;
+                if (ctMedia.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) ||
+                    ctMedia.StartsWith("application/json", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException("下载源返回了无效网页而非视频文件");
+                }
+
+                await using var remoteStream = await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+                await using var fileStream = new FileStream(
+                    pdlPath,
+                    FileMode.Open,
+                    FileAccess.Write,
+                    FileShare.ReadWrite,
+                    bufferSize: 65536,
+                    useAsync: true);
+                fileStream.Seek(segOffset, SeekOrigin.Begin);
+
+                var buffer = new byte[65536];
+                while (segOffset <= segEnd)
+                {
+                    using var readCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    readCts.CancelAfter(SegmentReadTimeoutMs);
+
+                    int read = await remoteStream.ReadAsync(buffer, readCts.Token).ConfigureAwait(false);
+                    if (read <= 0) break;
+
+                    int toWrite = (int)Math.Min(read, segEnd - segOffset + 1);
+                    if (toWrite <= 0) break;
+
+                    await fileStream.WriteAsync(buffer.AsMemory(0, toWrite), ct).ConfigureAwait(false);
+                    segOffset += toWrite;
+                    onBytesWritten(toWrite);
+                }
+
+                await fileStream.FlushAsync(ct).ConfigureAwait(false);
+
+                if (segOffset == segEnd + 1)
+                    return;
+
+                lastErr = new EndOfStreamException($"分片提前结束 ({segOffset - segStart}/{segEnd - segStart + 1})");
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                lastErr = ex;
+            }
+        }
+
+        throw lastErr ?? new IOException("分片下载失败");
+    }
+
+    private async Task<string> DownloadSingleStreamAsync(
+        WallpaperItem item,
+        string url,
+        string safeId,
+        string initialExt,
+        bool isDomestic,
+        bool useProxy,
+        bool allowLowSpeedBailout,
+        HttpClient client,
+        IProgress<WallpaperDownloadProgress>? progress,
+        CancellationToken token)
+    {
+        string routeLabel = isDomestic ? "国内高速源" : (useProxy ? "代理直下" : "单线直连");
+        string partPath = Path.Combine(MediaFolder, $"{safeId}{initialExt}.part");
+
+        long existingBytes = 0;
+        if (File.Exists(partPath))
+        {
+            try { existingBytes = new FileInfo(partPath).Length; } catch { existingBytes = 0; }
+        }
+
+        using var hdrCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+        hdrCts.CancelAfter(TimeSpan.FromSeconds(12));
+
+        HttpRequestMessage BuildReq(long from)
+        {
+            var r = new HttpRequestMessage(HttpMethod.Get, url)
+            {
+                Version = HttpVersion.Version11,
+                VersionPolicy = HttpVersionPolicy.RequestVersionExact
+            };
+            if (from > 0) r.Headers.Range = new RangeHeaderValue(from, null);
+            return r;
+        }
+
+        using var initialReq = BuildReq(existingBytes);
+        HttpResponseMessage response = await client.SendAsync(initialReq, HttpCompletionOption.ResponseHeadersRead, hdrCts.Token)
+            .ConfigureAwait(false);
+
+        if (response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable && existingBytes > 0)
+        {
+            try { File.Delete(partPath); } catch { }
+            existingBytes = 0;
+            response.Dispose();
+
+            using var retryReq = BuildReq(0);
+            response = await client.SendAsync(retryReq, HttpCompletionOption.ResponseHeadersRead, hdrCts.Token)
+                .ConfigureAwait(false);
+        }
+
+        using (response)
+        {
+            if (!response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.PartialContent)
+                throw new HttpRequestException($"下载失败 (HTTP {(int)response.StatusCode})");
+
+            var contentType = response.Content.Headers.ContentType?.MediaType ?? string.Empty;
+            if (contentType.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) ||
+                contentType.StartsWith("application/json", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("下载源返回了无效网页而非视频文件");
+            }
+
+            bool resumed = response.StatusCode == HttpStatusCode.PartialContent && existingBytes > 0;
+            if (!resumed) existingBytes = 0;
+
+            long? contentLength = response.Content.Headers.ContentLength;
+            long? totalBytes = contentLength.HasValue && contentLength.Value > 0
+                ? existingBytes + contentLength.Value
+                : response.Content.Headers.ContentRange?.Length ?? (item.FileSizeBytes > 0 ? item.FileSizeBytes : null);
+
+            string finalExt = RefineExtension(initialExt, contentType, item.MediaKind);
+            string finalPath = Path.Combine(MediaFolder, $"{safeId}{finalExt}");
+
+            await using (var remoteStream = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false))
+            await using (var fileStream = new FileStream(
+                partPath,
+                resumed ? FileMode.Append : FileMode.Create,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 81920,
+                useAsync: true))
+            {
+                var buffer = new byte[81920];
+                long received = existingBytes;
+                long windowBytes = 0;
+                var sw = Stopwatch.StartNew();
+                long lastReportMs = 0;
+                long lowSinceMs = -1;
+                double speed = 0;
+
+                while (true)
+                {
+                    using var readCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+                    readCts.CancelAfter(SegmentReadTimeoutMs);
+
+                    int read;
+                    try
+                    {
+                        read = await remoteStream.ReadAsync(buffer, readCts.Token).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (!token.IsCancellationRequested)
+                    {
+                        if (allowLowSpeedBailout) throw new SlowRouteException();
+                        throw new TimeoutException("下载流读取超时");
+                    }
+
+                    if (read <= 0) break;
+
+                    await fileStream.WriteAsync(buffer.AsMemory(0, read), token).ConfigureAwait(false);
+                    received += read;
+                    windowBytes += read;
+
+                    long nowMs = sw.ElapsedMilliseconds;
+                    if (nowMs - lastReportMs >= 150)
+                    {
+                        double elapsedSec = Math.Max((nowMs - lastReportMs) / 1000.0, 0.05);
+                        double instantSpeed = windowBytes / elapsedSec;
+                        speed = speed <= 0 ? instantSpeed : (speed * 0.65 + instantSpeed * 0.35);
+                        windowBytes = 0;
+                        lastReportMs = nowMs;
+
+                        double pct = totalBytes.HasValue && totalBytes.Value > 0
+                            ? Math.Clamp(received * 100.0 / totalBytes.Value, 0, 99.5)
+                            : 0;
+
+                        ReportProgress(new WallpaperDownloadProgress
+                        {
+                            WallpaperId = item.Id,
+                            BytesReceived = received,
+                            TotalBytes = totalBytes,
+                            Percentage = pct,
+                            BytesPerSecond = speed,
+                            RouteLabel = routeLabel
+                        }, progress);
+
+                        if (allowLowSpeedBailout && nowMs >= SlowBailoutWarmupMs && pct < 75.0)
+                        {
+                            if (speed < SlowBailoutThresholdBps)
+                            {
+                                if (lowSinceMs < 0) lowSinceMs = nowMs;
+                                else if (nowMs - lowSinceMs >= SlowBailoutSustainMs)
+                                    throw new SlowRouteException();
+                            }
+                            else
+                            {
+                                lowSinceMs = -1;
+                            }
+                        }
+                    }
+                }
+
+                await fileStream.FlushAsync(token).ConfigureAwait(false);
+            }
+
+            if (File.Exists(finalPath))
+            {
+                try { File.Delete(finalPath); } catch { }
+            }
+            File.Move(partPath, finalPath, overwrite: true);
+            return finalPath;
         }
     }
 
@@ -477,7 +1002,8 @@ public sealed class WallpaperDownloadService
 
                 foreach (var file in Directory.EnumerateFiles(MediaFolder))
                 {
-                    if (file.EndsWith(".part", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (file.EndsWith(".part", StringComparison.OrdinalIgnoreCase) ||
+                        file.EndsWith(".pdl", StringComparison.OrdinalIgnoreCase)) continue;
                     var ext = Path.GetExtension(file);
                     if (!VideoExtensions.Contains(ext) && !ImageExtensions.Contains(ext)) continue;
                     if (knownPaths.Contains(file)) continue;
@@ -614,6 +1140,10 @@ public sealed class WallpaperDownloadService
             foreach (var part in Directory.EnumerateFiles(MediaFolder, $"{safeId}*.part"))
             {
                 try { File.Delete(part); } catch { }
+            }
+            foreach (var pdl in Directory.EnumerateFiles(MediaFolder, $"{safeId}*.pdl"))
+            {
+                try { File.Delete(pdl); } catch { }
             }
         }
         catch { }

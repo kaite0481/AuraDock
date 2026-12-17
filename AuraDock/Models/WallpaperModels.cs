@@ -51,7 +51,7 @@ public class WallpaperItem
     public string ThumbnailUrl { get; set; } = string.Empty;
     public string ManifestUrl { get; set; } = string.Empty;
     public string VideoUrl { get; set; } = string.Empty;
-    public string SourceType { get; set; } = "sucrose"; // sucrose | mixkit | local
+    public string SourceType { get; set; } = "sucrose"; // custom | sucrose | mixkit | local
     public WallpaperMediaKind MediaKind { get; set; } = WallpaperMediaKind.Video;
     public string Resolution { get; set; } = "动态视频";
     public long FileSizeBytes { get; set; }
@@ -110,6 +110,8 @@ public class WallpaperSettings
     public bool PauseOnFullscreen { get; set; } = true;
     public bool SidebarOpen { get; set; } = false;
     public string LastCategory { get; set; } = string.Empty;
+    public string CustomCatalogUrl { get; set; } = string.Empty;
+    public string CustomMirrorBaseUrl { get; set; } = string.Empty;
 }
 
 /// <summary>壁纸下载实时进度快照。</summary>
@@ -120,6 +122,7 @@ public class WallpaperDownloadProgress
     public long? TotalBytes { get; set; }
     public double Percentage { get; set; }
     public double BytesPerSecond { get; set; }
+    public string RouteLabel { get; set; } = string.Empty;
     public bool IsCompleted { get; set; }
     public bool IsCanceled { get; set; }
     public string? ErrorMessage { get; set; }

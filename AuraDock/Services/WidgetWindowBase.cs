@@ -12,12 +12,14 @@ public class WidgetWindowBase : Window
     private const int WS_EX_APPWINDOW = 0x00040000;
     private const int WS_EX_TRANSPARENT = 0x00000020;
     private const int WS_EX_NOACTIVATE = 0x08000000;
+    private const int WS_EX_TOPMOST = 0x00000008;
 
     private const int WM_SYSCOMMAND = 0x0112;
     private const int WM_WINDOWPOSCHANGING = 0x0046;
     private const int SC_MINIMIZE = 0xF020;
     private const int SWP_NOZORDER = 0x0004;
     private static readonly IntPtr HWND_BOTTOM = new(1);
+    private static readonly IntPtr HWND_NOTOPMOST = new(-2);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct WINDOWPOS
@@ -55,6 +57,18 @@ public class WidgetWindowBase : Window
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
 
+    private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindow(string? lpClassName, string? lpWindowName);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr FindWindowEx(IntPtr hWndParent, IntPtr hWndChildAfter, string? lpszClass, string? lpszWindow);
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+    private const uint GW_HWNDNEXT = 2;
     private const uint GW_HWNDPREV = 3;
     private static readonly IntPtr HWND_TOP = IntPtr.Zero;
     private const uint SWP_NOMOVE = 0x0002;
@@ -111,9 +125,17 @@ public class WidgetWindowBase : Window
             {
                 RaiseAboveDesktop();
             }
-            else if (!onTop && _desktopWasOnTop && BottomMost)
+            else if (BottomMost && ((!onTop && _desktopWasOnTop) || IsBuriedBelowDesktop(Handle)))
             {
-                SetWindowPos(Handle, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                _allowRaise = true;
+                try
+                {
+                    SetWindowPos(Handle, GetBottomInsertAfter(Handle), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                }
+                finally
+                {
+                    _allowRaise = false;
+                }
             }
             _desktopWasOnTop = onTop;
         };
@@ -190,12 +212,70 @@ public class WidgetWindowBase : Window
             var wp = Marshal.PtrToStructure<WINDOWPOS>(lParam);
             if ((wp.flags & SWP_NOZORDER) == 0)
             {
-                wp.hwndInsertAfter = HWND_BOTTOM;
+                wp.hwndInsertAfter = GetBottomInsertAfter(hwnd);
                 Marshal.StructureToPtr(wp, lParam, false);
             }
         }
 
         return IntPtr.Zero;
+    }
+
+    /// <summary>
+    /// 定位当前承载桌面图标层（SHELLDLL_DefView）的顶层窗口：
+    /// Win11 为 Progman；Win10 触发 WM_SPAWN_WORKER 挂载动态壁纸后会变为顶层 WorkerW。
+    /// </summary>
+    private static IntPtr FindDesktopTopLevelHost()
+    {
+        IntPtr progman = FindWindow("Progman", null);
+        if (progman != IntPtr.Zero && FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null) != IntPtr.Zero)
+            return progman;
+
+        IntPtr host = IntPtr.Zero;
+        EnumWindows((h, _) =>
+        {
+            if (FindWindowEx(h, IntPtr.Zero, "SHELLDLL_DefView", null) != IntPtr.Zero)
+            {
+                host = h;
+                return false;
+            }
+            return true;
+        }, IntPtr.Zero);
+        return host;
+    }
+
+    /// <summary>
+    /// 计算兼容 Win10 WorkerW 架构的置底锚点：紧邻桌面图标 WorkerW 上方，避免被 HWND_BOTTOM 压到动态壁纸背后。
+    /// </summary>
+    private static IntPtr GetBottomInsertAfter(IntPtr selfHwnd)
+    {
+        IntPtr desktopHost = FindDesktopTopLevelHost();
+        IntPtr progman = FindWindow("Progman", null);
+        if (desktopHost == IntPtr.Zero || desktopHost == progman)
+            return HWND_BOTTOM;
+
+        IntPtr prev = GetWindow(desktopHost, GW_HWNDPREV);
+        while (prev == selfHwnd)
+            prev = GetWindow(prev, GW_HWNDPREV);
+
+        if (prev == IntPtr.Zero || (GetWindowLong(prev, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0)
+            return HWND_NOTOPMOST;
+
+        return prev;
+    }
+
+    private static bool IsBuriedBelowDesktop(IntPtr selfHwnd)
+    {
+        IntPtr desktopHost = FindDesktopTopLevelHost();
+        if (desktopHost == IntPtr.Zero) return false;
+
+        IntPtr w = GetWindow(desktopHost, GW_HWNDNEXT);
+        int guard = 0;
+        while (w != IntPtr.Zero && guard++ < 64)
+        {
+            if (w == selfHwnd) return true;
+            w = GetWindow(w, GW_HWNDNEXT);
+        }
+        return false;
     }
 
     public void SetClickThrough(bool on)
@@ -214,7 +294,15 @@ public class WidgetWindowBase : Window
         if (on)
         {
             Topmost = false;
-            SetWindowPos(Handle, HWND_BOTTOM, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+            _allowRaise = true;
+            try
+            {
+                SetWindowPos(Handle, GetBottomInsertAfter(Handle), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
+            }
+            finally
+            {
+                _allowRaise = false;
+            }
         }
     }
 

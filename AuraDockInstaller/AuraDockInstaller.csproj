@@ -11,9 +11,9 @@
     <Prefer32Bit>false</Prefer32Bit>
     <AssemblyName>AuraDockSetup</AssemblyName>
     <RootNamespace>AuraDockSetup</RootNamespace>
-    <Version>4.4.2</Version>
-    <AssemblyVersion>4.4.2.0</AssemblyVersion>
-    <FileVersion>4.4.2.0</FileVersion>
+    <Version>4.4.3</Version>
+    <AssemblyVersion>4.4.3.0</AssemblyVersion>
+    <FileVersion>4.4.3.0</FileVersion>
     <Product>AuraDock 安装程序</Product>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>

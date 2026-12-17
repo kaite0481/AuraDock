@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media.Imaging;
 using AuraDock.Models;
+using AuraDock.Services;
 using Microsoft.Win32;
 
 namespace AuraDock.Views;
@@ -201,6 +202,9 @@ public partial class WallpaperHostWindow : Window
         IntPtr BackgroundWorkerW,
         bool IsRaisedDesktop);
 
+    private MfVideoPlayer? _mfPlayer;
+    private bool _usingMfFallback;
+    private int _loadGeneration;
     private IntPtr _hwnd;
     private IntPtr _layerContainer;
     private DesktopTarget _target;
@@ -533,6 +537,7 @@ public partial class WallpaperHostWindow : Window
         if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
             throw new FileNotFoundException("找不到壁纸文件", filePath);
 
+        _loadGeneration++;
         _currentPath = filePath;
         _isVideo = mediaKind == WallpaperMediaKind.Video;
 
@@ -564,6 +569,11 @@ public partial class WallpaperHostWindow : Window
     {
         _shouldPlay = false;
         if (!_isVideo) return;
+        if (_usingMfFallback)
+        {
+            _mfPlayer?.Pause();
+            return;
+        }
         try { VideoPlayer.Pause(); } catch { }
     }
 
@@ -571,6 +581,11 @@ public partial class WallpaperHostWindow : Window
     {
         if (!_isVideo || string.IsNullOrWhiteSpace(_currentPath)) return;
         _shouldPlay = true;
+        if (_usingMfFallback)
+        {
+            _mfPlayer?.Resume();
+            return;
+        }
         try { VideoPlayer.Play(); } catch { }
     }
 
@@ -587,19 +602,67 @@ public partial class WallpaperHostWindow : Window
     public void StopCurrentMedia()
     {
         _shouldPlay = false;
+        _usingMfFallback = false;
+
+        var mf = _mfPlayer;
+        _mfPlayer = null;
+        if (mf != null)
+        {
+            try { mf.Dispose(); } catch { }
+        }
+
         try
         {
             VideoPlayer.Stop();
             VideoPlayer.Close();
             VideoPlayer.Source = null;
+            VideoPlayer.Visibility = Visibility.Collapsed;
         }
         catch { }
 
         try
         {
             StaticImage.Source = null;
+            StaticImage.Visibility = Visibility.Collapsed;
         }
         catch { }
+    }
+
+    private bool TryActivateMfFallback(int gen)
+    {
+        if (gen != _loadGeneration || !_isVideo || _usingMfFallback)
+            return false;
+        if (string.IsNullOrWhiteSpace(_currentPath) || !File.Exists(_currentPath))
+            return false;
+
+        try
+        {
+            VideoPlayer.Stop();
+            VideoPlayer.Close();
+            VideoPlayer.Source = null;
+            VideoPlayer.Visibility = Visibility.Collapsed;
+        }
+        catch { }
+
+        _usingMfFallback = true;
+        var player = new MfVideoPlayer(
+            _currentPath,
+            Dispatcher,
+            bmp =>
+            {
+                if (gen != _loadGeneration || !_usingMfFallback) return;
+                StaticImage.Source = bmp;
+                StaticImage.Visibility = Visibility.Visible;
+            },
+            err =>
+            {
+                if (gen == _loadGeneration)
+                    PlaybackError?.Invoke(err);
+            });
+
+        _mfPlayer = player;
+        player.Start(paused: !_shouldPlay);
+        return true;
     }
 
     public void DetachAndClose()
@@ -677,6 +740,15 @@ public partial class WallpaperHostWindow : Window
 
     private void VideoPlayer_MediaOpened(object sender, RoutedEventArgs e)
     {
+        if (_usingMfFallback) return;
+
+        // 部分 Win10 / 虚拟机驱动环境 WMP 会无报错静默丢弃视频轨（HasVideo=false / 0x0），此时主动切换至 Media Foundation 接管
+        if (_isVideo && (!VideoPlayer.HasVideo || VideoPlayer.NaturalVideoWidth <= 0))
+        {
+            TryActivateMfFallback(_loadGeneration);
+            return;
+        }
+
         if (_shouldPlay)
         {
             try { VideoPlayer.Play(); } catch { }
@@ -689,7 +761,7 @@ public partial class WallpaperHostWindow : Window
 
     private void VideoPlayer_MediaEnded(object sender, RoutedEventArgs e)
     {
-        if (!_shouldPlay || !_isVideo) return;
+        if (_usingMfFallback || !_shouldPlay || !_isVideo) return;
         try
         {
             VideoPlayer.Position = TimeSpan.Zero;
@@ -700,6 +772,9 @@ public partial class WallpaperHostWindow : Window
 
     private void VideoPlayer_MediaFailed(object? sender, ExceptionRoutedEventArgs e)
     {
+        if (_isVideo && !_usingMfFallback && TryActivateMfFallback(_loadGeneration))
+            return;
+
         var msg = e.ErrorException?.Message ?? "媒体解码失败（仅支持 H.264 MP4/WMV/MOV 或常见图片格式）";
         PlaybackError?.Invoke(msg);
     }

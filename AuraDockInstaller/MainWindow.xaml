@@ -231,7 +231,7 @@
                     </Border>
                     <StackPanel VerticalAlignment="Center" Margin="12,0,0,0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <TextBlock x:Name="TitleText" Text="AuraDock v4.4.2" FontSize="16" FontWeight="SemiBold"
+                            <TextBlock x:Name="TitleText" Text="AuraDock v4.4.3" FontSize="16" FontWeight="SemiBold"
                                        Foreground="{StaticResource TextPrimary}" />
                             <Border x:Name="ModeBadge" Background="#22FFFFFF" CornerRadius="6" Padding="7,2" Margin="8,0,0,0"
                                     VerticalAlignment="Center">
@@ -340,7 +340,7 @@
                                     Background="{StaticResource AccentBrush}" CornerRadius="3.5" />
                         </Grid>
 
-                        <TextBlock x:Name="DetailText" Text="" FontSize="10.5" Foreground="{StaticResource TextSecondary}"
+                        <TextBlock x:Name="DetailText" Text="" FontSize="11.5" Foreground="#B8C0D4"
                                    TextWrapping="Wrap" Margin="0,7,0,0" MaxHeight="72" />
                     </StackPanel>
                 </Border>
