@@ -338,7 +338,11 @@ public partial class App : Application
             tbMenu.Items.Add(mi);
         }
         tbMenu.Items.Add(new Separator { Style = sepStyle });
-        var refreshTb = new MenuItem { Header = "重启资源管理器使透明生效", Style = style };
+        var refreshTb = new MenuItem
+        {
+            Header = TaskbarTransparencyService.IsWindows10 ? "重新应用任务栏透明" : "重启资源管理器使透明生效",
+            Style = style
+        };
         refreshTb.Click += (_, _) => TaskbarTransparencyService.Instance.RestartExplorerAndReapply();
         tbMenu.Items.Add(refreshTb);
         menu.Items.Add(tbMenu);

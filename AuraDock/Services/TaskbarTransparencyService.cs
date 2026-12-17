@@ -31,7 +31,7 @@ public sealed class TaskbarTransparencyService : IDisposable
     [DllImport("ntdll.dll", SetLastError = true)]
     private static extern int RtlGetVersion(ref OSVERSIONINFOEXW versionInfo);
 
-    [StructLayout(LayoutKind.Sequential)]
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct OSVERSIONINFOEXW
     {
         public int dwOSVersionInfoSize;
@@ -852,7 +852,10 @@ public sealed class TaskbarTransparencyService : IDisposable
     public void Dispose()
     {
         _disposed = true;
-        try { LegacyTaskbarAccentService.Instance.Dispose(); } catch { }
+        if (IsWindows10)
+        {
+            try { LegacyTaskbarAccentService.Instance.Dispose(); } catch { }
+        }
         _watch?.Stop();
         _welcomeTimer?.Stop();
         _probeTimer?.Stop();

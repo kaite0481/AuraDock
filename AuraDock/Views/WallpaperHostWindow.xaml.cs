@@ -383,8 +383,10 @@ public partial class WallpaperHostWindow : Window
             }
             else
             {
+                // 经典 WorkerW 子窗口同样不设 WS_EX_TRANSPARENT（避免破坏子窗口绘制排序）；
+                // 鼠标穿透由 EnableWindow(_hwnd, false) + WndProc(WM_NCHITTEST -> HTTRANSPARENT) 保障
                 int ex = GetWindowLong(_hwnd, GWL_EXSTYLE);
-                ex = (ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT) & ~WS_EX_APPWINDOW;
+                ex = (ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE) & ~(WS_EX_APPWINDOW | WS_EX_TRANSPARENT);
                 SetWindowLong(_hwnd, GWL_EXSTYLE, ex);
 
                 SetParent(_hwnd, target.ParentHwnd);

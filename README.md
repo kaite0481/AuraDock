@@ -52,7 +52,7 @@
 ## 🚀 安装与使用 · Quick Start
 
 ### 方式一：直接下载单文件安装器（推荐普通用户）
-1. 前往本仓库右侧 **[Releases](../../releases)** 下载最新的 `AuraDockSetup_v4.4.0.exe`（仅约 **2.5 MB**，零多余捆绑）。
+1. 前往本仓库右侧 **[Releases](../../releases)** 下载最新的 `AuraDockSetup_v4.4.2.exe`（仅约 **2.5 MB**，零多余捆绑）。
 2. 双击运行安装：
    - 安装器基于 Windows 系统自带的 `.NET Framework 4.7.2` 编写，**全新系统可直接打开**。
    - 若本机尚未安装 `.NET 8 Desktop Runtime (x64)`，引导程序会通过国内直连高速线路自动下载并静默安装运行时，随后自动启动 AuraDock。
