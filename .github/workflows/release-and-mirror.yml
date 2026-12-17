@@ -22,14 +22,15 @@ jobs:
           dotnet-version: '8.0.x'
 
       - name: Build single-file installer
-        shell: powershell
+        shell: pwsh
         run: |
           $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'v4.4.3' }
           powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
-          $versioned = ".\dist\AuraDockSetup_$tag.exe"
-          Copy-Item ".\dist\AuraDockSetup.exe" $versioned -Force
-          Write-Output "VERSION_TAG=$tag" >> $env:GITHUB_ENV
-          Write-Output "ASSET_PATH=$versioned" >> $env:GITHUB_ENV
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $versioned = "dist/AuraDockSetup_$tag.exe"
+          Copy-Item "dist/AuraDockSetup.exe" $versioned -Force
+          Add-Content -Path $env:GITHUB_ENV -Value "VERSION_TAG=$tag"
+          Add-Content -Path $env:GITHUB_ENV -Value "ASSET_PATH=$versioned"
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -40,20 +41,24 @@ jobs:
             ${{ env.ASSET_PATH }}
 
       - name: Mirror Release to Gitee (optional for China direct CDN)
-        if: startsWith(github.ref, 'refs/tags/v') && secrets.GITEE_TOKEN != '' && vars.GITEE_REPO != ''
-        shell: powershell
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
           GITEE_REPO: ${{ vars.GITEE_REPO }}
         run: |
+          if ([string]::IsNullOrWhiteSpace($env:GITEE_TOKEN) -or [string]::IsNullOrWhiteSpace($env:GITEE_REPO)) {
+              Write-Host "GITEE_TOKEN or GITEE_REPO not configured; skipping Gitee mirror."
+              exit 0
+          }
           $tag = $env:VERSION_TAG
           $assetPath = (Resolve-Path $env:ASSET_PATH).Path
           $createUrl = "https://gitee.com/api/v5/repos/$env:GITEE_REPO/releases"
           $body = @{
-              access_token = $env:GITEE_TOKEN
-              tag_name = $tag
-              name = "AuraDock $tag"
-              body = "AuraDock $tag Windows 10 / 11 (x64) Single-File Installer"
+              access_token     = $env:GITEE_TOKEN
+              tag_name         = $tag
+              name             = "AuraDock $tag"
+              body             = "AuraDock $tag Windows 10 / 11 (x64) Single-File Installer"
               target_commitish = "main"
           } | ConvertTo-Json
           $rel = Invoke-RestMethod -Uri $createUrl -Method Post -Body $body -ContentType "application/json; charset=utf-8"
