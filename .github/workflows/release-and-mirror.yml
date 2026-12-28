@@ -36,6 +36,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          name: AuraDock ${{ env.VERSION_TAG }}
+          body_path: RELEASE_NOTES.md
           generate_release_notes: true
           files: |
             ${{ env.ASSET_PATH }}
