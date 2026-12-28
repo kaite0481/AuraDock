@@ -43,6 +43,22 @@ public static class PreviewRenderer
 
         var panel = new ControlPanelWindow();
         Capture(panel, Path.Combine(dir, "07_panel.png"));
+
+        var optLock = new SystemOptimizerWindow();
+        optLock.ConfigureForPreview("lock");
+        Capture(optLock, Path.Combine(dir, "08_optimizer_lock.png"));
+
+        var optConfirm = new SystemOptimizerWindow();
+        optConfirm.ConfigureForPreview("confirm");
+        Capture(optConfirm, Path.Combine(dir, "09_optimizer_confirm.png"));
+
+        var optRunning = new SystemOptimizerWindow();
+        optRunning.ConfigureForPreview("running");
+        Capture(optRunning, Path.Combine(dir, "10_optimizer_running.png"));
+
+        var optDone = new SystemOptimizerWindow();
+        optDone.ConfigureForPreview("done");
+        Capture(optDone, Path.Combine(dir, "11_optimizer_done.png"));
     }
 
     private static float[] DemoLevels(int count, double seed)

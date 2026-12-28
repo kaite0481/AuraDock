@@ -15,6 +15,7 @@ public partial class ControlPanelWindow : Window
 {
     private bool _loading;
     private SupportAuthorWindow? _supportWindow;
+    private SystemOptimizerWindow? _optimizerWindow;
 
     private App Host => (App)Application.Current;
     private AppConfig Cfg => Host.Config;
@@ -90,7 +91,7 @@ public partial class ControlPanelWindow : Window
         }
 
         var ver = Assembly.GetExecutingAssembly().GetName().Version;
-        string verText = ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v4.4.3";
+        string verText = ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v4.5.0";
         FooterText.Text = $"{verText} · 配置：{Host.ConfigStore.FilePath}";
         FooterText.ToolTip = Host.ConfigStore.FilePath;
         EnableTransparencyBtn.Visibility =
@@ -98,7 +99,35 @@ public partial class ControlPanelWindow : Window
         // Win10 走 SWCA，无需重启资源管理器，隐藏该按钮
         RestartExplorerBtn.Visibility = (Cfg.TaskbarMode == "Off" || TaskbarTransparencyService.IsWindows10)
             ? Visibility.Collapsed : Visibility.Visible;
+        RefreshOptimizerCard();
         WallpaperDrawer?.SyncPlaybackBar();
+    }
+
+    private void RefreshOptimizerCard()
+    {
+        var os = SystemOptimizerCatalog.DetectOs();
+        OptimizerOsBadge.Text = os.ShortBadge;
+
+        var opt = Cfg.Optimizer;
+        if (opt.LastOptimizedUtc.HasValue)
+        {
+            var local = opt.LastOptimizedUtc.Value.ToLocalTime();
+            string timeText = local.Date == DateTime.Today
+                ? $"今天 {local:HH:mm}"
+                : $"{local:MM-dd HH:mm}";
+            string freedText = opt.LastFreedBytes > 0
+                ? $" · 释放 {SystemOptimizerCatalog.FormatBytes(opt.LastFreedBytes)}"
+                : "";
+            OptimizerSubText.Text = $"上次优化：{timeText}{freedText}";
+        }
+        else
+        {
+            OptimizerSubText.Text = $"适配 {os.ShortBadge} · 提速与安全清理";
+        }
+
+        OptimizerRestoreRow.Visibility = SystemOptimizerService.Instance.HasBackup()
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     private void UpdateValueLabels()
@@ -524,6 +553,38 @@ public partial class ControlPanelWindow : Window
     {
         UiFeedbackService.PlayTap();
         WindowState = WindowState.Minimized;
+    }
+
+    private void SystemOptimize_Click(object sender, RoutedEventArgs e)
+    {
+        OpenOptimizerWindow(OptimizerLaunchMode.Optimize);
+    }
+
+    private void SystemRestore_Click(object sender, RoutedEventArgs e)
+    {
+        OpenOptimizerWindow(OptimizerLaunchMode.Restore);
+    }
+
+    private void OpenOptimizerWindow(OptimizerLaunchMode mode)
+    {
+        UiFeedbackService.PlaySparkle();
+        if (_optimizerWindow != null && _optimizerWindow.IsLoaded)
+        {
+            if (_optimizerWindow.WindowState == WindowState.Minimized)
+                _optimizerWindow.WindowState = WindowState.Normal;
+            _optimizerWindow.Activate();
+            _optimizerWindow.Focus();
+            return;
+        }
+
+        var w = new SystemOptimizerWindow(mode) { Owner = this };
+        w.Closed += (_, _) =>
+        {
+            _optimizerWindow = null;
+            RefreshOptimizerCard();
+        };
+        _optimizerWindow = w;
+        w.Show();
     }
 
     private void SupportAuthor_Click(object sender, RoutedEventArgs e)

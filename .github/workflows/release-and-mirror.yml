@@ -24,7 +24,7 @@ jobs:
       - name: Build single-file installer
         shell: pwsh
         run: |
-          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'v4.4.3' }
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'v4.5.0' }
           powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $versioned = "dist/AuraDockSetup_$tag.exe"

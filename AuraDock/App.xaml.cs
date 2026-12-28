@@ -43,6 +43,44 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        if (e.Args.Length > 0)
+        {
+            if (e.Args[0].Equals("--optimize-worker", StringComparison.OrdinalIgnoreCase))
+            {
+                int code = SystemOptimizerWorker.RunFromArgs(e.Args);
+                Environment.Exit(code);
+                return;
+            }
+
+            if (e.Args[0].Equals("--optimize-selftest", StringComparison.OrdinalIgnoreCase))
+            {
+                int code = SystemOptimizerEngine.RunSelfTest(
+                    e.Args.Length > 1 ? e.Args[1] : null,
+                    e.Args.Length > 2 ? e.Args[2] : null);
+                Environment.Exit(code);
+                return;
+            }
+
+            if (e.Args[0].Equals("--optimize-vmtest", StringComparison.OrdinalIgnoreCase))
+            {
+                int code = RunVmEndToEndTest(
+                    e.Args.Length > 1 ? e.Args[1] : null,
+                    e.Args.Length > 2 ? e.Args[2] : null);
+                Environment.Exit(code);
+                return;
+            }
+
+            if (e.Args[0].Equals("--preview", StringComparison.OrdinalIgnoreCase))
+            {
+                ConfigStore = new ConfigService();
+                Config = ConfigStore.Load();
+                Config.EnsureItems();
+                PreviewRenderer.RenderAll(e.Args.Length > 1 ? e.Args[1] : "preview");
+                Environment.Exit(0);
+                return;
+            }
+        }
+
         _mutex = new Mutex(true, MutexName, out bool createdNew);
         _ownsMutex = createdNew;
         if (!createdNew)
@@ -82,13 +120,6 @@ public partial class App : Application
         ConfigStore = new ConfigService();
         Config = ConfigStore.Load();
         Config.EnsureItems();
-
-        if (e.Args.Length > 0 && e.Args[0].Equals("--preview", StringComparison.OrdinalIgnoreCase))
-        {
-            PreviewRenderer.RenderAll(e.Args.Length > 1 ? e.Args[1] : "preview");
-            Shutdown();
-            return;
-        }
 
         if (Config.FirstRun) ApplyFirstRunScaling();
 
@@ -482,6 +513,109 @@ public partial class App : Application
         try { _mutex?.Dispose(); } catch { }
 
         base.OnExit(e);
+    }
+
+    private int RunVmEndToEndTest(string? reportPath, string? passwordCandidate)
+    {
+        var sb = new System.Text.StringBuilder();
+        bool allOk = true;
+        void Check(bool cond, string label, string detail = "")
+        {
+            if (!cond) allOk = false;
+            var line = $"[{(cond ? "PASS" : "FAIL")}] {label}{(string.IsNullOrEmpty(detail) ? "" : " — " + detail)}";
+            sb.AppendLine(line);
+            if (!string.IsNullOrWhiteSpace(reportPath))
+            {
+                try { File.AppendAllText(reportPath + ".trace", line + "\r\n", System.Text.Encoding.UTF8); } catch { }
+            }
+        }
+
+        try
+        {
+            ConfigStore = new ConfigService();
+            Config = ConfigStore.Load();
+            Config.EnsureItems();
+
+            // 在无 SynchronizationContext 的线程池线程运行，避免阻塞 WPF Dispatcher 导致 await 死锁
+            Task.Run(async () =>
+            {
+                var os = SystemOptimizerCatalog.DetectOs();
+                Check(os.BuildNumber > 10000, "VM DetectOs", os.FullLabel);
+                Check(SystemOptimizerService.IsRunningAsAdministrator(), "VM Running Elevated");
+                Check(!SystemOptimizerService.VerifyAccessPassword("wrong_pw"), "Password rejects wrong");
+                if (!string.IsNullOrEmpty(passwordCandidate))
+                    Check(SystemOptimizerService.VerifyAccessPassword(passwordCandidate), "Password accepts valid");
+
+                var optProgress = new Progress<AuraDock.Models.OptimizerUiProgress>(p =>
+                {
+                    if (!string.IsNullOrWhiteSpace(reportPath) && !string.IsNullOrEmpty(p.LogLine))
+                    {
+                        try { File.AppendAllText(reportPath + ".trace", $"  STEP {p.CompletedSteps}/{p.TotalSteps}: {p.LogLine}\r\n", System.Text.Encoding.UTF8); } catch { }
+                    }
+                });
+
+                var optRes = await SystemOptimizerService.Instance.RunOptimizeAsync(optProgress).ConfigureAwait(false);
+                Check(optRes.Success && !optRes.Cancelled, "VM Real 26-Step Optimize",
+                    $"succeeded={optRes.StepsSucceeded}/{optRes.StepsTotal}, skipped={optRes.StepsSkipped}, freed={SystemOptimizerCatalog.FormatBytes(optRes.FreedBytes)}, elapsed={optRes.ElapsedSeconds:0.0}s, err={optRes.ErrorMessage}");
+                foreach (var log in optRes.Logs)
+                    sb.AppendLine($"  OPT  [{(log.Success ? "OK" : "ERR")}] {log.Title} | {log.Detail}");
+
+                // 检查 OS 专属键值是否真实写入
+                using (var hku = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.CurrentUser, Microsoft.Win32.RegistryView.Registry64))
+                using (var hklm = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64))
+                {
+                    if (os.IsWindows10)
+                    {
+                        using var feeds = hku.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Feeds", false);
+                        Check(feeds != null && Convert.ToInt32(feeds.GetValue("ShellFeedsTaskbarViewMode", -1)) == 2,
+                            "Win10 ShellFeedsTaskbarViewMode == 2");
+                        using var ws = hklm.OpenSubKey(@"SOFTWARE\Policies\Microsoft\Windows\Windows Search", false);
+                        Check(ws != null && Convert.ToInt32(ws.GetValue("AllowCortana", -1)) == 0,
+                            "Win10 AllowCortana == 0");
+                    }
+                    else
+                    {
+                        using var adv = hku.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", false);
+                        Check(adv != null && Convert.ToInt32(adv.GetValue("Start_IrisRecommendations", -1)) == 0,
+                            "Win11 Start_IrisRecommendations == 0");
+                    }
+
+                    using var wu = hklm.OpenSubKey(@"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU", false);
+                    Check(wu != null && Convert.ToInt32(wu.GetValue("AUOptions", -1)) == 2,
+                        "WU AUOptions == 2");
+                }
+
+                var snap = SystemOptimizerService.Instance.LoadBackup();
+                Check(snap != null && snap.Entries.Count >= 40, "Backup snapshot persisted",
+                    $"entries={snap?.Entries.Count ?? 0}, tasks={snap?.DisabledTasks.Count ?? 0}");
+
+                var resRes = await SystemOptimizerService.Instance.RunRestoreAsync(optProgress).ConfigureAwait(false);
+                Check(resRes.Success && !resRes.Cancelled, "VM Real Restore",
+                    $"succeeded={resRes.StepsSucceeded}/{resRes.StepsTotal}, skipped={resRes.StepsSkipped}, elapsed={resRes.ElapsedSeconds:0.0}s");
+                foreach (var log in resRes.Logs)
+                    sb.AppendLine($"  RES  [{(log.Success ? "OK" : "ERR")}] {log.Title} | {log.Detail}");
+
+                Check(!SystemOptimizerService.Instance.HasBackup(), "Backup snapshot cleaned after full restore");
+            }).GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            allOk = false;
+            sb.AppendLine($"[FAIL] Exception: {ex}");
+        }
+
+        string text = $"VM_E2E_OVERALL: {(allOk ? "PASS" : "FAIL")}\r\n{sb}";
+        if (!string.IsNullOrWhiteSpace(reportPath))
+        {
+            try
+            {
+                var dir = Path.GetDirectoryName(reportPath);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                File.WriteAllText(reportPath, text, System.Text.Encoding.UTF8);
+            }
+            catch { }
+        }
+        return allOk ? 0 : 1;
     }
 
     private void LogError(Exception ex)

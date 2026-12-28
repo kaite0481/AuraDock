@@ -1116,6 +1116,149 @@
             <ScrollViewer x:Name="ContentScrollViewer" Grid.Row="1" VerticalScrollBarVisibility="Auto" MaxHeight="800" Padding="14,0,14,0">
                 <StackPanel>
 
+                    <TextBlock Text="系统优化" Style="{StaticResource SectionTitle}" />
+
+                    <!-- 一键系统优化（自动识别 Win10 / Win11） -->
+                    <Border CornerRadius="12" BorderThickness="1" Margin="0,0,0,8">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#22BD30C7" Offset="0" />
+                                <GradientStop Color="#186384DE" Offset="0.52" />
+                                <GradientStop Color="#1E19D2F2" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <Border.BorderBrush>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#44BD30C7" Offset="0" />
+                                <GradientStop Color="#366384DE" Offset="0.5" />
+                                <GradientStop Color="#4419D2F2" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.BorderBrush>
+                        <StackPanel Margin="12,10,12,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <Border Grid.Column="0" Width="32" Height="32" CornerRadius="10"
+                                        Background="{StaticResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,10,0">
+                                    <Border.Effect>
+                                        <DropShadowEffect Color="#6384DE" BlurRadius="10" ShadowDepth="0" Opacity="0.45" />
+                                    </Border.Effect>
+                                    <TextBlock Text="&#xE945;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                               FontSize="14.5" Foreground="White"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="一键系统优化" Style="{StaticResource CardTitle}" VerticalAlignment="Center" />
+                                        <Border Margin="6,0,0,0" Padding="6,1.5" CornerRadius="7"
+                                                Background="#2219D2F2" BorderBrush="#4D19D2F2" BorderThickness="1"
+                                                VerticalAlignment="Center">
+                                            <TextBlock x:Name="OptimizerOsBadge" Text="Win11" Foreground="#7DD3FC"
+                                                       FontSize="9.2" FontWeight="SemiBold" />
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock x:Name="OptimizerSubText" Text="提速去广告与安全清理"
+                                               Style="{StaticResource CardSub}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+
+                                <Button x:Name="SystemOptimizeBtn" Grid.Column="2" Height="30" Padding="13,0"
+                                        Cursor="Hand" Focusable="False" VerticalAlignment="Center"
+                                        Click="SystemOptimize_Click">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Grid RenderTransformOrigin="0.5,0.5">
+                                                <Grid.RenderTransform>
+                                                    <ScaleTransform x:Name="OptBtnScale" ScaleX="1" ScaleY="1" />
+                                                </Grid.RenderTransform>
+                                                <Border x:Name="Bd" CornerRadius="15" Padding="{TemplateBinding Padding}">
+                                                    <Border.Background>
+                                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                                            <GradientStop Color="#B32EC2" Offset="0" />
+                                                            <GradientStop Color="#576ED6" Offset="0.52" />
+                                                            <GradientStop Color="#0CA6D9" Offset="1" />
+                                                        </LinearGradientBrush>
+                                                    </Border.Background>
+                                                    <Border.Effect>
+                                                        <DropShadowEffect Color="#19D2F2" BlurRadius="10" ShadowDepth="0" Opacity="0.38" />
+                                                    </Border.Effect>
+                                                    <TextBlock Text="一键优化" Foreground="White" FontSize="11.5" FontWeight="SemiBold"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
+                                                <Border x:Name="HoverOverlay" Background="#1EFFFFFF" CornerRadius="15" Opacity="0" IsHitTestVisible="False" />
+                                            </Grid>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Trigger.EnterActions>
+                                                        <BeginStoryboard>
+                                                            <Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.11" />
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </Trigger.EnterActions>
+                                                    <Trigger.ExitActions>
+                                                        <BeginStoryboard>
+                                                            <Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.14" />
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </Trigger.ExitActions>
+                                                </Trigger>
+                                                <Trigger Property="IsPressed" Value="True">
+                                                    <Trigger.EnterActions>
+                                                        <BeginStoryboard>
+                                                            <Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetName="OptBtnScale" Storyboard.TargetProperty="ScaleX" To="0.93" Duration="0:0:0.065" />
+                                                                <DoubleAnimation Storyboard.TargetName="OptBtnScale" Storyboard.TargetProperty="ScaleY" To="0.93" Duration="0:0:0.065" />
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </Trigger.EnterActions>
+                                                    <Trigger.ExitActions>
+                                                        <BeginStoryboard>
+                                                            <Storyboard>
+                                                                <DoubleAnimation Storyboard.TargetName="OptBtnScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.20">
+                                                                    <DoubleAnimation.EasingFunction>
+                                                                        <BackEase EasingMode="EaseOut" Amplitude="0.36" />
+                                                                    </DoubleAnimation.EasingFunction>
+                                                                </DoubleAnimation>
+                                                                <DoubleAnimation Storyboard.TargetName="OptBtnScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.20">
+                                                                    <DoubleAnimation.EasingFunction>
+                                                                        <BackEase EasingMode="EaseOut" Amplitude="0.36" />
+                                                                    </DoubleAnimation.EasingFunction>
+                                                                </DoubleAnimation>
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </Trigger.ExitActions>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </Grid>
+
+                            <Grid x:Name="OptimizerRestoreRow" Margin="0,7,0,0" Visibility="Collapsed">
+                                <Border Height="1" Background="#16FFFFFF" VerticalAlignment="Top" />
+                                <Button HorizontalAlignment="Right" Margin="0,6,0,0" Cursor="Hand" Focusable="False"
+                                        Click="SystemRestore_Click" ToolTip="恢复首次优化前自动备份的系统默认注册表设置">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <TextBlock x:Name="Txt" Text="↺ 还原优化前默认设置" Foreground="#9AA2B4" FontSize="10" />
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Txt" Property="Foreground" Value="#FDE68A" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
                     <TextBlock Text="组件" Style="{StaticResource SectionTitle}" />
 
                     <!-- 应用栏 -->

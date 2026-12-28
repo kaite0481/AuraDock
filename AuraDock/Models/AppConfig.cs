@@ -66,6 +66,14 @@ public class LongVisualizerSettings
     public double Opacity { get; set; } = 1.0;
 }
 
+public class OptimizerSettings
+{
+    public DateTime? LastOptimizedUtc { get; set; }
+    public int LastOptimizedCount { get; set; }
+    public long LastFreedBytes { get; set; }
+    public string LastOsLabel { get; set; } = "";
+}
+
 public class AppConfig
 {
     public int Version { get; set; } = 2;
@@ -98,6 +106,7 @@ public class AppConfig
     public ShortVisualizerSettings ShortVisualizer { get; set; } = new();
     public LongVisualizerSettings LongVisualizer { get; set; } = new();
     public WallpaperSettings Wallpaper { get; set; } = new();
+    public OptimizerSettings Optimizer { get; set; } = new();
 
     public Placement DockPlacement { get; set; } = new();
     public Placement ClockPlacement { get; set; } = new();
