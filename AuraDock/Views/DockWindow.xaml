@@ -21,9 +21,9 @@
         <v:DockStrip x:Name="ItemsPanel" HorizontalAlignment="Center" VerticalAlignment="Stretch" />
 
         <Border x:Name="RemoveHint" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top"
-                Margin="0,2,0,0" Background="#E6141A24" BorderBrush="#55FF6B81" BorderThickness="1"
-                CornerRadius="8" Padding="10,3" IsHitTestVisible="False">
-            <TextBlock Text="松手移除" Foreground="#FFB3C0" FontSize="11.5" />
+                Margin="0,2,0,0" Background="#F5FFFBF5" BorderBrush="#66D97745" BorderThickness="1"
+                CornerRadius="10" Padding="11,3.5" IsHitTestVisible="False">
+            <TextBlock Text="松手移除" Foreground="#C2412D" FontSize="11.5" FontWeight="SemiBold" />
         </Border>
     </Grid>
 </svc:WidgetWindowBase>

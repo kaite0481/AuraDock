@@ -59,6 +59,18 @@ public static class PreviewRenderer
         var optDone = new SystemOptimizerWindow();
         optDone.ConfigureForPreview("done");
         Capture(optDone, Path.Combine(dir, "11_optimizer_done.png"));
+
+        var upd = new UpdateWindow();
+        upd.ConfigureForPreview("available");
+        Capture(upd, Path.Combine(dir, "12_update_available.png"));
+
+        var fb = new FeedbackWindow();
+        fb.ConfigureForPreview();
+        Capture(fb, Path.Combine(dir, "13_feedback.png"));
+
+        var egg = new EasterEggWindow();
+        egg.ConfigureForPreview();
+        Capture(egg, Path.Combine(dir, "14_easter_egg.png"));
     }
 
     private static float[] DemoLevels(int count, double seed)

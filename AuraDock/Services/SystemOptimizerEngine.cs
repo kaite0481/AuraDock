@@ -720,10 +720,11 @@ public static class SystemOptimizerEngine
             Assert(win10Steps.Count == 26 && win10Steps.Any(s => s.Id == "win10_shell_user") && !win10Steps.Any(s => s.Id == "win11_shell_user"),
                 "Win10 catalog selection", $"count={win10Steps.Count}");
 
-            // 2. 密码门校验（拒绝错误密码；若通过 CLI 参数传入候选密码则同时断言通过）
+            // 2. 密码门与彩蛋解码一致性校验（拒绝错误密码；彩蛋返回值必须通过哈希校验）
             Assert(!SystemOptimizerService.VerifyAccessPassword(""), "Password rejects empty");
             Assert(!SystemOptimizerService.VerifyAccessPassword("123456"), "Password rejects wrong");
-            Assert(!SystemOptimizerService.VerifyAccessPassword("a3095506264"), "Password rejects near-miss");
+            Assert(SystemOptimizerService.VerifyAccessPassword(SystemOptimizerService.RevealEasterEggPassword()),
+                "Easter egg reveals valid optimizer password");
             if (!string.IsNullOrEmpty(passwordCandidate))
                 Assert(SystemOptimizerService.VerifyAccessPassword(passwordCandidate), "Password accepts configured key");
 

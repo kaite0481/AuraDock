@@ -125,7 +125,10 @@ public partial class App : Application
 
         CleanIconCache();
 
-        ApplyConfig();
+        bool showPanelOnStart = e.Args.Any(a => a.Equals("--show-panel", StringComparison.OrdinalIgnoreCase));
+        bool upgradedStart = e.Args.Any(a => a.Equals("--upgraded", StringComparison.OrdinalIgnoreCase));
+
+        ApplyConfig(afterUpgrade: upgradedStart);
         RestoreWallpaperOnStartup();
         CreateTray();
 
@@ -137,12 +140,26 @@ public partial class App : Application
             ConfigStore.Save(Config);
         }
 
-        if (Config.FirstRun)
+        if (Config.FirstRun || showPanelOnStart)
         {
-            Config.FirstRun = false;
-            ConfigStore.SaveNow(Config);
+            if (Config.FirstRun)
+            {
+                Config.FirstRun = false;
+                ConfigStore.SaveNow(Config);
+            }
             ShowControlPanel();
         }
+
+        // 启动约 4.5 秒后静默联网检测 GitHub 最新版本（不阻塞启动、失败静默忽略）
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(4500);
+                await UpdateService.Instance.CheckForUpdateAsync();
+            }
+            catch { }
+        });
     }
 
     #region 应用配置
@@ -158,7 +175,7 @@ public partial class App : Application
         Config.LongVisualizer.Width = Math.Round(Math.Clamp(620 * f, 620, 1100));
     }
 
-    public void ApplyConfig()
+    public void ApplyConfig(bool afterUpgrade = false)
     {
         bool closedAny = false;
 
@@ -246,7 +263,7 @@ public partial class App : Application
             AutoStartService.SetEnabled(Config.AutoStart);
 
         // 任务栏透明 + 桌面图标双击 + 动态壁纸设置同步
-        TaskbarTransparencyService.Instance.Apply(Config.TaskbarMode);
+        TaskbarTransparencyService.Instance.Apply(Config.TaskbarMode, afterUpgrade: afterUpgrade);
         DesktopIconService.Instance.SetEnabled(Config.DesktopIconToggle);
         WallpaperCatalogService.Instance.ApplySettings(Config.Wallpaper);
         WallpaperEngineService.Instance.ApplySettings(Config.Wallpaper);
@@ -388,6 +405,38 @@ public partial class App : Application
 
         menu.Items.Add(new Separator { Style = sepStyle });
 
+        var updItem = new MenuItem
+        {
+            Header = UpdateService.Instance.HasUpdate && UpdateService.Instance.LatestRelease != null
+                ? $"发现新版本 {UpdateService.Instance.LatestRelease.TagName}"
+                : "检查更新",
+            Style = style
+        };
+        updItem.Click += (_, _) =>
+        {
+            ShowControlPanel();
+            _panel?.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                var w = new UpdateWindow { Owner = _panel };
+                w.Show();
+            }));
+        };
+        menu.Items.Add(updItem);
+
+        var fbItem = new MenuItem { Header = "问题反馈", Style = style };
+        fbItem.Click += (_, _) =>
+        {
+            ShowControlPanel();
+            _panel?.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                var w = new FeedbackWindow { Owner = _panel };
+                w.Show();
+            }));
+        };
+        menu.Items.Add(fbItem);
+
+        menu.Items.Add(new Separator { Style = sepStyle });
+
         var exit = new MenuItem { Header = "退出 AuraDock", Style = style };
         exit.Click += (_, _) => ExitApp();
         menu.Items.Add(exit);
@@ -451,6 +500,7 @@ public partial class App : Application
         if (_panel == null || !_panel.IsLoaded)
         {
             _panel = new ControlPanelWindow();
+            TrayIconService.SyncWindowIcons(_panel);
             _panel.Closed += (_, _) =>
             {
                 _panel = null;

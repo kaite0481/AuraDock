@@ -87,6 +87,7 @@ public partial class DockWindow : WidgetWindowBase
                 BottomPad = ItemsPanel.BottomPad,
                 ShowReflection = Cfg.Dock.ShowReflection,
                 ReflectionRatio = Cfg.Dock.ReflectionRatio,
+                CeramicBase = Cfg.Dock.CeramicBase,
                 Icon = ShellInteropService.GetIcon(item, Host.ConfigStore.IconCacheFolder)
             };
 
@@ -116,7 +117,9 @@ public partial class DockWindow : WidgetWindowBase
         ItemsPanel.BaseSize = d.IconSize;
         ItemsPanel.Spacing = d.Spacing;
         ItemsPanel.ReflectionRatio = d.ReflectionRatio;
+        ItemsPanel.CeramicBase = d.CeramicBase;
         ItemsPanel.InvalidateMeasure();
+        ItemsPanel.InvalidateVisual();
 
         Opacity = Math.Clamp(d.Opacity, 0.2, 1.0);
 
@@ -126,6 +129,7 @@ public partial class DockWindow : WidgetWindowBase
             v.BottomPad = ItemsPanel.BottomPad;
             v.ShowReflection = d.ShowReflection;
             v.ReflectionRatio = d.ReflectionRatio;
+            v.CeramicBase = d.CeramicBase;
             v.InvalidateVisual();
         }
 

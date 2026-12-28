@@ -16,6 +16,12 @@ public partial class ControlPanelWindow : Window
     private bool _loading;
     private SupportAuthorWindow? _supportWindow;
     private SystemOptimizerWindow? _optimizerWindow;
+    private UpdateWindow? _updateWindow;
+    private FeedbackWindow? _feedbackWindow;
+    private EasterEggWindow? _easterWindow;
+    private int _logoTapCount;
+    private DateTime _lastLogoTapUtc = DateTime.MinValue;
+    private System.Windows.Threading.DispatcherTimer? _hintTimer;
 
     private App Host => (App)Application.Current;
     private AppConfig Cfg => Host.Config;
@@ -24,6 +30,7 @@ public partial class ControlPanelWindow : Window
     {
         _loading = true;
         InitializeComponent();
+        TrayIconService.SyncWindowIcons(this);
         // 注意：不再设 WS_EX_TOOLWINDOW，让控制中心正常显示在 Windows 任务栏与 Alt+Tab 中
         Loaded += (_, _) =>
         {
@@ -35,12 +42,15 @@ public partial class ControlPanelWindow : Window
         };
 
         TaskbarTransparencyService.Instance.StatusChanged += OnTaskbarStatusChanged;
+        UpdateService.Instance.UpdateStateChanged += OnUpdateStateChanged;
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
         // 关闭时退订静态事件，彻底消除控制面板关闭后无法被 GC 回收的内存泄漏
         Closed += (_, _) =>
         {
             TaskbarTransparencyService.Instance.StatusChanged -= OnTaskbarStatusChanged;
+            UpdateService.Instance.UpdateStateChanged -= OnUpdateStateChanged;
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+            _hintTimer?.Stop();
         };
     }
 
@@ -57,6 +67,7 @@ public partial class ControlPanelWindow : Window
 
             DockIconSize.Value = c.Dock.IconSize;
             DockOpacity.Value = c.Dock.Opacity;
+            DockCeramicBase.IsChecked = c.Dock.CeramicBase;
             DockReflection.IsChecked = c.Dock.ShowReflection;
             DockHover.IsChecked = c.Dock.HoverMagnify;
 
@@ -91,7 +102,7 @@ public partial class ControlPanelWindow : Window
         }
 
         var ver = Assembly.GetExecutingAssembly().GetName().Version;
-        string verText = ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v4.5.0";
+        string verText = ver != null ? $"v{ver.Major}.{ver.Minor}.{ver.Build}" : "v4.6.0";
         FooterText.Text = $"{verText} · 配置：{Host.ConfigStore.FilePath}";
         FooterText.ToolTip = Host.ConfigStore.FilePath;
         EnableTransparencyBtn.Visibility =
@@ -100,7 +111,40 @@ public partial class ControlPanelWindow : Window
         RestartExplorerBtn.Visibility = (Cfg.TaskbarMode == "Off" || TaskbarTransparencyService.IsWindows10)
             ? Visibility.Collapsed : Visibility.Visible;
         RefreshOptimizerCard();
+        RefreshUpdateBadge();
         WallpaperDrawer?.SyncPlaybackBar();
+    }
+
+    private void ShellClipGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.NewSize.Width > 2 && e.NewSize.Height > 2)
+            ShellClipGrid.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 21, 21);
+    }
+
+    private void OnUpdateStateChanged()
+    {
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (IsLoaded) RefreshUpdateBadge();
+        }));
+    }
+
+    private void RefreshUpdateBadge()
+    {
+        if (CheckUpdateBtn?.Template == null) return;
+        CheckUpdateBtn.ApplyTemplate();
+        bool hasUpd = UpdateService.Instance.HasUpdate;
+        var latest = UpdateService.Instance.LatestRelease;
+
+        if (CheckUpdateBtn.Template.FindName("UpdateDot", CheckUpdateBtn) is FrameworkElement dot)
+            dot.Visibility = hasUpd ? Visibility.Visible : Visibility.Collapsed;
+        if (CheckUpdateBtn.Template.FindName("UpdateBtnText", CheckUpdateBtn) is TextBlock txt)
+        {
+            txt.Text = hasUpd && latest != null ? $"发现新版 {latest.TagName}" : "检查更新";
+            txt.Foreground = hasUpd
+                ? new SolidColorBrush(Color.FromRgb(0x1B, 0x6B, 0x5A))
+                : new SolidColorBrush(Color.FromRgb(0x3A, 0x30, 0x27));
+        }
     }
 
     private void RefreshOptimizerCard()
@@ -144,7 +188,18 @@ public partial class ControlPanelWindow : Window
         LongSensValue.Text = $"{Cfg.LongVisualizer.Sensitivity:0.0}";
 
         HoverEffectBtn.Content = DockEffects.NameOf(Cfg.Dock.HoverEffect);
-        TaskbarStatus.Text = TaskbarTransparencyService.Instance.Status;
+        string tbStatus = TaskbarTransparencyService.Instance.Status;
+        if (tbStatus == "未开启" && !string.Equals(Cfg.TaskbarMode, "Off", StringComparison.OrdinalIgnoreCase))
+        {
+            tbStatus = Cfg.TaskbarMode switch
+            {
+                "Clear" => "已开启 · 全透明",
+                "Acrylic" => "已开启 · 毛玻璃",
+                "Dynamic" => "已开启 · 智能动态",
+                _ => tbStatus
+            };
+        }
+        TaskbarStatus.Text = tbStatus;
         // Win10 走 SWCA，无需重启资源管理器，隐藏该按钮
         RestartExplorerBtn.Visibility = (Cfg.TaskbarMode == "Off" || TaskbarTransparencyService.IsWindows10)
             ? Visibility.Collapsed : Visibility.Visible;
@@ -268,6 +323,7 @@ public partial class ControlPanelWindow : Window
         if (_loading) return;
         bool on = sender is System.Windows.Controls.Primitives.ToggleButton tb && tb.IsChecked == true;
         UiFeedbackService.PlaySwitch(on);
+        Cfg.Dock.CeramicBase = DockCeramicBase.IsChecked == true;
         Cfg.Dock.ShowReflection = DockReflection.IsChecked == true;
         Cfg.Dock.HoverMagnify = DockHover.IsChecked == true;
         Apply();
@@ -555,6 +611,87 @@ public partial class ControlPanelWindow : Window
         WindowState = WindowState.Minimized;
     }
 
+    private void AppLogo_Click(object sender, RoutedEventArgs e)
+    {
+        var now = DateTime.UtcNow;
+        if ((now - _lastLogoTapUtc).TotalSeconds > 3.2)
+            _logoTapCount = 0;
+        _lastLogoTapUtc = now;
+        _logoTapCount++;
+
+        if (_logoTapCount >= 5 && _logoTapCount < 10)
+        {
+            UiFeedbackService.PlayTick();
+            int remain = 10 - _logoTapCount;
+            EasterHintText.Text = $"再点 {remain} 次解锁神秘彩蛋…";
+            EasterHintToast.Visibility = Visibility.Visible;
+            EasterHintToast.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(140)));
+            _hintTimer ??= new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1600) };
+            _hintTimer.Stop();
+            _hintTimer.Tick -= OnHintTimerTick;
+            _hintTimer.Tick += OnHintTimerTick;
+            _hintTimer.Start();
+            return;
+        }
+
+        if (_logoTapCount >= 10)
+        {
+            _logoTapCount = 0;
+            _hintTimer?.Stop();
+            EasterHintToast.Visibility = Visibility.Collapsed;
+            UiFeedbackService.PlaySparkle();
+            if (_easterWindow != null && _easterWindow.IsLoaded)
+            {
+                _easterWindow.Activate();
+                return;
+            }
+            var ew = new EasterEggWindow(() => OpenOptimizerWindow(OptimizerLaunchMode.Optimize)) { Owner = this };
+            TrayIconService.SyncWindowIcons(ew);
+            ew.Closed += (_, _) => _easterWindow = null;
+            _easterWindow = ew;
+            ew.Show();
+            return;
+        }
+
+        UiFeedbackService.PlayTap();
+    }
+
+    private void OnHintTimerTick(object? sender, EventArgs e)
+    {
+        _hintTimer?.Stop();
+        EasterHintToast.Visibility = Visibility.Collapsed;
+    }
+
+    private void CheckUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        UiFeedbackService.PlayTap();
+        if (_updateWindow != null && _updateWindow.IsLoaded)
+        {
+            _updateWindow.Activate();
+            return;
+        }
+        var uw = new UpdateWindow { Owner = this };
+        TrayIconService.SyncWindowIcons(uw);
+        uw.Closed += (_, _) => { _updateWindow = null; RefreshUpdateBadge(); };
+        _updateWindow = uw;
+        uw.Show();
+    }
+
+    private void Feedback_Click(object sender, RoutedEventArgs e)
+    {
+        UiFeedbackService.PlayTap();
+        if (_feedbackWindow != null && _feedbackWindow.IsLoaded)
+        {
+            _feedbackWindow.Activate();
+            return;
+        }
+        var fw = new FeedbackWindow { Owner = this };
+        TrayIconService.SyncWindowIcons(fw);
+        fw.Closed += (_, _) => _feedbackWindow = null;
+        _feedbackWindow = fw;
+        fw.Show();
+    }
+
     private void SystemOptimize_Click(object sender, RoutedEventArgs e)
     {
         OpenOptimizerWindow(OptimizerLaunchMode.Optimize);
@@ -578,6 +715,7 @@ public partial class ControlPanelWindow : Window
         }
 
         var w = new SystemOptimizerWindow(mode) { Owner = this };
+        TrayIconService.SyncWindowIcons(w);
         w.Closed += (_, _) =>
         {
             _optimizerWindow = null;
@@ -600,6 +738,7 @@ public partial class ControlPanelWindow : Window
         }
 
         var w = new SupportAuthorWindow { Owner = this };
+        TrayIconService.SyncWindowIcons(w);
         w.Closed += (_, _) => _supportWindow = null;
         _supportWindow = w;
         w.Show();
@@ -629,10 +768,10 @@ public partial class ControlPanelWindow : Window
     private void ApplyWorkAreaBounds()
     {
         var wa = SystemParameters.WorkArea;
-        double maxWinHeight = Math.Max(460, Math.Min(880, wa.Height - 16));
+        double maxWinHeight = Math.Max(460, Math.Min(990, wa.Height - 16));
         MaxHeight = maxWinHeight;
-        // 标题栏 54px + 上下边框与余量，避免在 768p 等小屏下裁切顶部或底部，1080p 及以上保持 800
-        ContentScrollViewer.MaxHeight = Math.Max(260, Math.Min(800, maxWinHeight - 60));
+        // 标题栏 54px + 底部固定操作区约 116px，避免小屏裁切同时在 1080p/1440p 下无需滚动即可完整展示
+        ContentScrollViewer.MaxHeight = Math.Max(220, Math.Min(805, maxWinHeight - 174));
         if (_drawerOpen)
         {
             WallpaperDrawerHost.Height = Math.Max(460, Math.Min(DrawerMaxHeight, Math.Min(wa.Height - 48, maxWinHeight - 8)));
@@ -656,7 +795,7 @@ public partial class ControlPanelWindow : Window
 
     #region v4.4 左侧云端动态壁纸库抽屉
 
-    private const double PanelWidth = 396;          // 原控制中心宽度（保持不变）
+    private const double PanelWidth = 408;          // 暖白陶瓷控制中心宽度
     private const double DrawerWidth = 580;         // 左侧壁纸库宽度
     private const double DrawerExtra = DrawerWidth + 1; // + 1px 分隔线
     private const double DrawerMaxHeight = 854;

@@ -26,6 +26,18 @@ public sealed class SystemOptimizerService
         0xFB, 0x2A, 0x47, 0x25, 0x62, 0x8E, 0x43, 0xB2
     };
 
+    private static readonly byte[] EasterEggKey = { 0x5A, 0x3C, 0x71, 0x2F, 0x93, 0x4E, 0x1D, 0x86 };
+    private static readonly byte[] EasterEggMask = { 0x3B, 0x0F, 0x41, 0x16, 0xA6, 0x7B, 0x2D, 0xB0, 0x68, 0x0A, 0x42 };
+
+    /// <summary>连点左上角应用图标 10 次后解锁彩蛋弹窗中的优化密码（运行时 XOR 解码，源码无明文）。</summary>
+    public static string RevealEasterEggPassword()
+    {
+        var raw = new byte[EasterEggMask.Length];
+        for (int i = 0; i < raw.Length; i++)
+            raw[i] = (byte)(EasterEggMask[i] ^ EasterEggKey[i % EasterEggKey.Length]);
+        return Encoding.UTF8.GetString(raw);
+    }
+
     /// <summary>校验一键系统优化功能专属访问密码（加盐 SHA-256 常量时间比对，不落明文密码）。</summary>
     public static bool VerifyAccessPassword(string? input)
     {

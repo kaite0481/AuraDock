@@ -320,7 +320,7 @@ public sealed class BlackHoleVortexView : FrameworkElement
             else
             {
                 c.Radius -= c.RadialSpeed * gravity * dt;
-                if (c.Radius < 55.0)
+                if (c.Radius < 61.0)
                 {
                     c.Radius = c.MaxRadius;
                     c.Angle = _rng.NextDouble() * Math.PI * 2.0;
@@ -471,8 +471,8 @@ public sealed class BlackHoleVortexView : FrameworkElement
         double x = cx + Math.Cos(chip.Angle) * rx;
         double y = cy + Math.Sin(chip.Angle) * ry;
 
-        // 接近光子环外缘（r=56）前平滑收缩与淡出，绝不遮挡或被进度弧切断
-        double horizonFactor = Math.Clamp((chip.Radius - 56.0) / 50.0, 0.0, 1.0);
+        // 接近光子环外缘（r=62）前平滑收缩与淡出，绝不遮挡或被进度弧切断
+        double horizonFactor = Math.Clamp((chip.Radius - 62.0) / 48.0, 0.0, 1.0);
         double scale = 0.42 + 0.58 * Math.Pow(horizonFactor, 0.68);
         double stretchX = horizonFactor < 0.55 ? 1.0 + (0.55 - horizonFactor) * 0.42 : 1.0;
         double stretchY = horizonFactor < 0.55 ? 1.0 - (0.55 - horizonFactor) * 0.24 : 1.0;

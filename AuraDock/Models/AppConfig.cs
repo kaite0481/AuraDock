@@ -33,6 +33,7 @@ public class DockSettings
     public double Spacing { get; set; } = 18;
     public bool ShowReflection { get; set; } = true;
     public bool HoverMagnify { get; set; } = true;
+    public bool CeramicBase { get; set; } = true;
     public DockHoverEffect HoverEffect { get; set; } = DockHoverEffect.SpringBounce;
     public double ReflectionRatio { get; set; } = 0.42;
     public double Opacity { get; set; } = 1.0;

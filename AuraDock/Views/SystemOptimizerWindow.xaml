@@ -4,7 +4,7 @@
         xmlns:local="clr-namespace:AuraDock.Views"
         Title="AuraDock · 一键系统优化"
         Icon="pack://application:,,,/Assets/Icons/app.ico"
-        Width="512"
+        Width="516"
         SizeToContent="Height"
         WindowStyle="None"
         AllowsTransparency="True"
@@ -19,28 +19,39 @@
 
     <Window.Resources>
         <LinearGradientBrush x:Key="AuroraBrush" StartPoint="0,0" EndPoint="1,0">
-            <GradientStop Color="#B32EC2" Offset="0" />
-            <GradientStop Color="#576ED6" Offset="0.52" />
-            <GradientStop Color="#0CA6D9" Offset="1" />
+            <GradientStop Color="#325FE8" Offset="0" />
+            <GradientStop Color="#587EF8" Offset="1" />
+        </LinearGradientBrush>
+
+        <LinearGradientBrush x:Key="ProgressCeramicBrush" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#3563F0" Offset="0" />
+            <GradientStop Color="#6D8CF8" Offset="0.55" />
+            <GradientStop Color="#E37E4B" Offset="1" />
         </LinearGradientBrush>
 
         <LinearGradientBrush x:Key="AuroraDiagBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#BD30C7" Offset="0" />
-            <GradientStop Color="#6384DE" Offset="0.5" />
-            <GradientStop Color="#19D2F2" Offset="1" />
+            <GradientStop Color="#3563F0" Offset="0" />
+            <GradientStop Color="#6D8CF8" Offset="0.5" />
+            <GradientStop Color="#E37E4B" Offset="1" />
         </LinearGradientBrush>
 
         <LinearGradientBrush x:Key="EmeraldCyanBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#10B981" Offset="0" />
-            <GradientStop Color="#19D2F2" Offset="1" />
+            <GradientStop Color="#1F8A70" Offset="0" />
+            <GradientStop Color="#35A98E" Offset="1" />
         </LinearGradientBrush>
 
         <LinearGradientBrush x:Key="RestoreAccentBrush" StartPoint="0,0" EndPoint="1,1">
-            <GradientStop Color="#F59E0B" Offset="0" />
-            <GradientStop Color="#F97316" Offset="1" />
+            <GradientStop Color="#D97342" Offset="0" />
+            <GradientStop Color="#EC9A66" Offset="1" />
         </LinearGradientBrush>
 
-        <!-- 霓虹渐变主按钮 -->
+        <LinearGradientBrush x:Key="ShellBgBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FAF6F0" Offset="0" />
+            <GradientStop Color="#F4ECE0" Offset="0.6" />
+            <GradientStop Color="#EEE3D3" Offset="1" />
+        </LinearGradientBrush>
+
+        <!-- 钴蓝釉面主按钮 -->
         <Style x:Key="AuroraPrimaryBtn" TargetType="Button">
             <Setter Property="Height" Value="38" />
             <Setter Property="Cursor" Value="Hand" />
@@ -57,56 +68,35 @@
                             </Grid.RenderTransform>
                             <Border x:Name="Bd" Background="{StaticResource AuroraBrush}" CornerRadius="19">
                                 <Border.Effect>
-                                    <DropShadowEffect Color="#6384DE" BlurRadius="16" ShadowDepth="2" Direction="270" Opacity="0.46" />
+                                    <DropShadowEffect Color="#325FE8" BlurRadius="14" ShadowDepth="3" Direction="270" Opacity="0.28" />
                                 </Border.Effect>
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
-                            <Border x:Name="HoverOverlay" Background="#1EFFFFFF" CornerRadius="19" Opacity="0" IsHitTestVisible="False" />
-                            <Border x:Name="PressOverlay" Background="#28000000" CornerRadius="19" Opacity="0" IsHitTestVisible="False" />
+                            <Border x:Name="HoverOverlay" Background="#1CFFFFFF" CornerRadius="19" Opacity="0" IsHitTestVisible="False" />
+                            <Border x:Name="PressOverlay" Background="#20000000" CornerRadius="19" Opacity="0" IsHitTestVisible="False" />
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.12" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="HoverOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.16" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
+                                <Setter TargetName="HoverOverlay" Property="Opacity" Value="1" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleX" To="0.95" Duration="0:0:0.065" />
-                                            <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleY" To="0.95" Duration="0:0:0.065" />
-                                            <DoubleAnimation Storyboard.TargetName="PressOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.065" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
+                                    <BeginStoryboard><Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleX" To="0.95" Duration="0:0:0.065" />
+                                        <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleY" To="0.95" Duration="0:0:0.065" />
+                                        <DoubleAnimation Storyboard.TargetName="PressOverlay" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.065" />
+                                    </Storyboard></BeginStoryboard>
                                 </Trigger.EnterActions>
                                 <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.22">
-                                                <DoubleAnimation.EasingFunction>
-                                                    <BackEase EasingMode="EaseOut" Amplitude="0.36" />
-                                                </DoubleAnimation.EasingFunction>
-                                            </DoubleAnimation>
-                                            <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.22">
-                                                <DoubleAnimation.EasingFunction>
-                                                    <BackEase EasingMode="EaseOut" Amplitude="0.36" />
-                                                </DoubleAnimation.EasingFunction>
-                                            </DoubleAnimation>
-                                            <DoubleAnimation Storyboard.TargetName="PressOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
+                                    <BeginStoryboard><Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.22">
+                                            <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.36" /></DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.22">
+                                            <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.36" /></DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetName="PressOverlay" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.15" />
+                                    </Storyboard></BeginStoryboard>
                                 </Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
@@ -118,12 +108,12 @@
             </Setter>
         </Style>
 
-        <!-- 暗色玻璃次按钮 -->
+        <!-- 暖瓷次按钮 -->
         <Style x:Key="GlassGhostBtn" TargetType="Button">
             <Setter Property="Height" Value="38" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Focusable" Value="False" />
-            <Setter Property="Foreground" Value="#D6DCE8" />
+            <Setter Property="Foreground" Value="#4A3E33" />
             <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="Medium" />
             <Setter Property="Template">
@@ -133,39 +123,31 @@
                             <Grid.RenderTransform>
                                 <ScaleTransform x:Name="BtnScale" ScaleX="1" ScaleY="1" />
                             </Grid.RenderTransform>
-                            <Border x:Name="Bd" Background="#14FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1" CornerRadius="19">
+                            <Border x:Name="Bd" Background="#10443424" BorderBrush="#20443424" BorderThickness="1" CornerRadius="19">
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#24FFFFFF" />
-                                <Setter Property="Foreground" Value="White" />
+                                <Setter TargetName="Bd" Property="Background" Value="#1C443424" />
+                                <Setter Property="Foreground" Value="#241D17" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
                                 <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleX" To="0.94" Duration="0:0:0.065" />
-                                            <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleY" To="0.94" Duration="0:0:0.065" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
+                                    <BeginStoryboard><Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleX" To="0.94" Duration="0:0:0.065" />
+                                        <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleY" To="0.94" Duration="0:0:0.065" />
+                                    </Storyboard></BeginStoryboard>
                                 </Trigger.EnterActions>
                                 <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.20">
-                                                <DoubleAnimation.EasingFunction>
-                                                    <BackEase EasingMode="EaseOut" Amplitude="0.34" />
-                                                </DoubleAnimation.EasingFunction>
-                                            </DoubleAnimation>
-                                            <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.20">
-                                                <DoubleAnimation.EasingFunction>
-                                                    <BackEase EasingMode="EaseOut" Amplitude="0.34" />
-                                                </DoubleAnimation.EasingFunction>
-                                            </DoubleAnimation>
-                                        </Storyboard>
-                                    </BeginStoryboard>
+                                    <BeginStoryboard><Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.20">
+                                            <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.34" /></DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetName="BtnScale" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.20">
+                                            <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.34" /></DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard></BeginStoryboard>
                                 </Trigger.ExitActions>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -180,19 +162,18 @@
             <Setter Property="Padding" Value="12,0" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Focusable" Value="False" />
-            <Setter Property="Foreground" Value="#7DD3FC" />
+            <Setter Property="Foreground" Value="#274FD1" />
             <Setter Property="FontSize" Value="11" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="#1F19D2F2" BorderBrush="#4819D2F2" BorderThickness="1" CornerRadius="14" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="Bd" Background="#1A3563F0" BorderBrush="#3C3563F0" BorderThickness="1" CornerRadius="14" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#3519D2F2" />
-                                <Setter Property="Foreground" Value="White" />
+                                <Setter TargetName="Bd" Property="Background" Value="#2C3563F0" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -206,34 +187,18 @@
             <Setter Property="Height" Value="28" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Focusable" Value="False" />
-            <Setter Property="Foreground" Value="#9AA2B4" />
+            <Setter Property="Foreground" Value="#7C6F62" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Grid RenderTransformOrigin="0.5,0.5">
-                            <Grid.RenderTransform>
-                                <ScaleTransform x:Name="BtnScale" ScaleX="1" ScaleY="1" />
-                            </Grid.RenderTransform>
-                            <Border x:Name="HoverBg" Background="#1CFFFFFF" CornerRadius="8" Opacity="0" />
+                        <Grid>
+                            <Border x:Name="HoverBg" Background="#14443424" CornerRadius="8" Opacity="0" />
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Foreground" Value="White" />
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="HoverBg" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.11" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="HoverBg" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.14" />
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
+                                <Setter Property="Foreground" Value="#241D17" />
+                                <Setter TargetName="HoverBg" Property="Opacity" Value="1" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.28" />
@@ -244,12 +209,12 @@
             </Setter>
         </Style>
 
-        <!-- 极简暗色滚动条 -->
+        <!-- 极简暖瓷滚动条 -->
         <Style x:Key="MiniScrollThumb" TargetType="Thumb">
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Thumb">
-                        <Border Background="#38FFFFFF" CornerRadius="2.5" Margin="1,0" />
+                        <Border Background="#30443424" CornerRadius="2.5" Margin="1,0" />
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -262,9 +227,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="ScrollBar">
                         <Track x:Name="PART_Track" IsDirectionReversed="True">
-                            <Track.Thumb>
-                                <Thumb Style="{StaticResource MiniScrollThumb}" />
-                            </Track.Thumb>
+                            <Track.Thumb><Thumb Style="{StaticResource MiniScrollThumb}" /></Track.Thumb>
                         </Track>
                     </ControlTemplate>
                 </Setter.Value>
@@ -295,72 +258,68 @@
     </Window.Resources>
 
     <Grid Background="Transparent">
-        <Border x:Name="CardRoot" Margin="20" Background="#F4171923" CornerRadius="18" BorderThickness="1.2"
+        <Border x:Name="CardRoot" Margin="20" Background="{StaticResource ShellBgBrush}" CornerRadius="22" BorderThickness="1.3"
                 RenderTransformOrigin="0.5,0.5">
             <Border.BorderBrush>
-                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                    <GradientStop Color="#66BD30C7" Offset="0" />
-                    <GradientStop Color="#4D6384DE" Offset="0.5" />
-                    <GradientStop Color="#6619D2F2" Offset="1" />
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#FFFFFFFF" Offset="0" />
+                    <GradientStop Color="#26443424" Offset="1" />
                 </LinearGradientBrush>
             </Border.BorderBrush>
             <Border.Effect>
-                <DropShadowEffect Color="Black" BlurRadius="18" ShadowDepth="5" Direction="270" Opacity="0.52" />
+                <DropShadowEffect Color="#382A1A" BlurRadius="24" ShadowDepth="7" Direction="270" Opacity="0.22" />
             </Border.Effect>
             <Border.RenderTransform>
                 <ScaleTransform x:Name="PopScale" ScaleX="0.94" ScaleY="0.94" />
             </Border.RenderTransform>
 
             <Grid x:Name="InnerClipGrid" ClipToBounds="True" SizeChanged="InnerClipGrid_SizeChanged">
-                <!-- 背景呼吸霓虹光晕 -->
+                <!-- 暖杏与钴蓝柔光陶釉氛围晕 -->
                 <Ellipse x:Name="GlowOrbLeft" Width="260" Height="260" HorizontalAlignment="Left" VerticalAlignment="Top"
-                         Margin="-90,-105,0,0" Opacity="0.16" IsHitTestVisible="False">
+                         Margin="-90,-115,0,0" Opacity="0.22" IsHitTestVisible="False">
                     <Ellipse.Fill>
                         <RadialGradientBrush>
-                            <GradientStop Color="#BD30C7" Offset="0" />
-                            <GradientStop Color="#00BD30C7" Offset="1" />
+                            <GradientStop Color="#EA9B6E" Offset="0" />
+                            <GradientStop Color="#00EA9B6E" Offset="1" />
                         </RadialGradientBrush>
                     </Ellipse.Fill>
                 </Ellipse>
                 <Ellipse x:Name="GlowOrbRight" Width="240" Height="240" HorizontalAlignment="Right" VerticalAlignment="Top"
-                         Margin="0,-85,-75,0" Opacity="0.16" IsHitTestVisible="False">
+                         Margin="0,-95,-75,0" Opacity="0.16" IsHitTestVisible="False">
                     <Ellipse.Fill>
                         <RadialGradientBrush>
-                            <GradientStop Color="#19D2F2" Offset="0" />
-                            <GradientStop Color="#0019D2F2" Offset="1" />
-                        </RadialGradientBrush>
-                    </Ellipse.Fill>
-                </Ellipse>
-                <Ellipse Width="220" Height="220" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                         Margin="0,0,0,-120" Opacity="0.09" IsHitTestVisible="False">
-                    <Ellipse.Fill>
-                        <RadialGradientBrush>
-                            <GradientStop Color="#6384DE" Offset="0" />
-                            <GradientStop Color="#006384DE" Offset="1" />
+                            <GradientStop Color="#587EF8" Offset="0" />
+                            <GradientStop Color="#00587EF8" Offset="1" />
                         </RadialGradientBrush>
                     </Ellipse.Fill>
                 </Ellipse>
 
                 <StackPanel>
-                    <!-- 标题栏（可拖拽） -->
-                    <Grid Height="54" Background="Transparent" MouseLeftButtonDown="Header_MouseDown">
+                    <!-- 标题栏 -->
+                    <Grid Height="56" Background="Transparent" MouseLeftButtonDown="Header_MouseDown">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
-                            <Border x:Name="HeaderIconBadge" Width="26" Height="26" CornerRadius="9"
-                                    Background="{StaticResource AuroraDiagBrush}">
-                                <Border.Effect>
-                                    <DropShadowEffect Color="#6384DE" BlurRadius="10" ShadowDepth="0" Opacity="0.5" />
-                                </Border.Effect>
-                                <TextBlock x:Name="HeaderIconGlyph" Text="&#xE945;"
-                                           FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                                           FontSize="12.5" Foreground="White"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Border x:Name="HeaderIconBadge" Width="32" Height="32" CornerRadius="10"
+                                    Background="Transparent">
+                                <Grid>
+                                    <Image Source="pack://application:,,,/Assets/Icons/3d/ic_optimizer.png"
+                                           Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality">
+                                        <Image.Effect>
+                                            <DropShadowEffect Color="#382A1A" BlurRadius="8" ShadowDepth="2" Direction="270" Opacity="0.16" />
+                                        </Image.Effect>
+                                    </Image>
+                                    <TextBlock x:Name="HeaderIconGlyph" Text="&#xE945;" Visibility="Collapsed"
+                                               FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                               FontSize="12.5" Foreground="White"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Grid>
                             </Border>
-                            <TextBlock x:Name="HeaderTitleText" Text="AuraDock 系统优化" Foreground="#F8FAFC"
-                                       FontSize="14.5" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
-                            <Border x:Name="OsBadgeBorder" Margin="9,1,0,0" Padding="8,2.5" CornerRadius="9"
-                                    Background="#2019D2F2" BorderBrush="#4D19D2F2" BorderThickness="1">
-                                <TextBlock x:Name="OsBadgeText" Text="正在识别..." Foreground="#7DD3FC"
-                                           FontSize="10" FontWeight="SemiBold" />
+                            <TextBlock x:Name="HeaderTitleText" Text="AuraDock 系统优化" Foreground="#241D17"
+                                       FontSize="15" FontWeight="Bold" Margin="10,0,0,0" VerticalAlignment="Center" />
+                            <Border x:Name="OsBadgeBorder" Margin="9,0,0,0" Padding="8,2.5" CornerRadius="10"
+                                    VerticalAlignment="Center"
+                                    Background="#1E1E7563" BorderBrush="#401E7563" BorderThickness="1">
+                                <TextBlock x:Name="OsBadgeText" Text="正在识别..." Foreground="#1B6B5A"
+                                           FontSize="10" FontWeight="SemiBold" VerticalAlignment="Center" />
                             </Border>
                         </StackPanel>
 
@@ -373,33 +332,33 @@
                     <!-- ════════ 阶段 0：专属密码验证门 ════════ -->
                     <StackPanel x:Name="LockPanel" Margin="20,6,20,20" Visibility="Visible">
                         <Grid HorizontalAlignment="Center" Width="76" Height="76" Margin="0,6,0,12">
-                            <Ellipse Width="76" Height="76" Opacity="0.28">
+                            <Ellipse Width="76" Height="76" Opacity="0.24">
                                 <Ellipse.Fill>
                                     <RadialGradientBrush>
-                                        <GradientStop Color="#BD30C7" Offset="0" />
-                                        <GradientStop Color="#0019D2F2" Offset="1" />
+                                        <GradientStop Color="#E37E4B" Offset="0" />
+                                        <GradientStop Color="#003563F0" Offset="1" />
                                     </RadialGradientBrush>
                                 </Ellipse.Fill>
                             </Ellipse>
-                            <Border Width="54" Height="54" CornerRadius="27" Background="#0A0C16"
+                            <Border Width="54" Height="54" CornerRadius="27" Background="#FAFFFDF9"
                                     BorderThickness="1.8" BorderBrush="{StaticResource AuroraDiagBrush}">
                                 <Border.Effect>
-                                    <DropShadowEffect Color="#19D2F2" BlurRadius="16" ShadowDepth="0" Opacity="0.48" />
+                                    <DropShadowEffect Color="#382A1A" BlurRadius="14" ShadowDepth="4" Direction="270" Opacity="0.16" />
                                 </Border.Effect>
                                 <TextBlock Text="&#xE72E;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                                           FontSize="20" Foreground="#A5F3FC"
+                                           FontSize="20" Foreground="#325FE8"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                         </Grid>
 
-                        <TextBlock Text="系统优化访问验证" Foreground="#F8FAFC" FontSize="15.5"
-                                   FontWeight="SemiBold" HorizontalAlignment="Center" />
+                        <TextBlock Text="系统优化访问验证" Foreground="#241D17" FontSize="15.5"
+                                   FontWeight="Bold" HorizontalAlignment="Center" />
                         <TextBlock Text="此功能涉及底层系统策略与服务调整，请输入专属密码解锁"
-                                   Foreground="#9AA2B4" FontSize="11" HorizontalAlignment="Center"
+                                   Foreground="#6E6155" FontSize="11" HorizontalAlignment="Center"
                                    Margin="0,5,0,16" TextAlignment="Center" />
 
-                        <Border x:Name="PasswordFieldBorder" CornerRadius="12" Background="#14080B14"
-                                BorderBrush="#3A6384DE" BorderThickness="1.2" Padding="13,0" Height="42"
+                        <Border x:Name="PasswordFieldBorder" CornerRadius="13" Background="#FAFFFDF9"
+                                BorderBrush="#28443424" BorderThickness="1.2" Padding="13,0" Height="42"
                                 RenderTransformOrigin="0.5,0.5">
                             <Border.RenderTransform>
                                 <TranslateTransform x:Name="PasswordShakeTx" X="0" />
@@ -411,15 +370,15 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" Text="&#xE8D7;"
                                            FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                                           FontSize="13" Foreground="#7DD3FC"
+                                           FontSize="13" Foreground="#325FE8"
                                            VerticalAlignment="Center" Margin="0,0,10,0" />
                                 <Grid Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock x:Name="PasswordPlaceholder" Text="请输入优化功能专属密码"
-                                               Foreground="#64748B" FontSize="12.5"
+                                               Foreground="#9A8C7E" FontSize="12.5"
                                                VerticalAlignment="Center" IsHitTestVisible="False" />
                                     <PasswordBox x:Name="AccessPasswordBox"
                                                  Background="Transparent" BorderThickness="0"
-                                                 Foreground="#F8FAFC" CaretBrush="#19D2F2"
+                                                 Foreground="#241D17" CaretBrush="#325FE8"
                                                  FontSize="13" VerticalContentAlignment="Center"
                                                  Padding="0" PasswordChar="●"
                                                  PasswordChanged="AccessPasswordBox_PasswordChanged"
@@ -429,7 +388,7 @@
                         </Border>
 
                         <TextBlock x:Name="LockErrorText" Text="密码错误，请重新输入"
-                                   Foreground="#FB7185" FontSize="10.8" Margin="4,7,0,0"
+                                   Foreground="#C53030" FontSize="10.8" FontWeight="SemiBold" Margin="4,7,0,0"
                                    Visibility="Collapsed" />
 
                         <Grid Margin="0,16,0,0">
@@ -449,13 +408,12 @@
                         </Grid>
 
                         <TextBlock Text="仅一键系统优化功能受密码保护，AuraDock 其他桌面功能无需密码"
-                                   Foreground="#8B95A8" FontSize="9.8" HorizontalAlignment="Center" Margin="0,12,0,0" />
+                                   Foreground="#8A7A6B" FontSize="9.8" HorizontalAlignment="Center" Margin="0,12,0,0" />
                     </StackPanel>
 
                     <!-- ════════ 阶段 1：预检确认态 ════════ -->
                     <StackPanel x:Name="ConfirmPanel" Margin="18,0,18,18" Visibility="Collapsed">
-                        <!-- OS 识别与扫描横幅 -->
-                        <Border Padding="13,11" CornerRadius="13" Background="#14FFFFFF" BorderBrush="#22FFFFFF" BorderThickness="1" Margin="0,0,0,11">
+                        <Border Padding="13,11" CornerRadius="15" Background="#F2FFFCF7" BorderBrush="#1C443424" BorderThickness="1" Margin="0,0,0,11">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -463,53 +421,53 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
                                     <TextBlock x:Name="ConfirmOsTitle" Text="正在识别当前 Windows 系统…"
-                                               Foreground="#F5F7FA" FontSize="12.5" FontWeight="SemiBold"
+                                               Foreground="#241D17" FontSize="12.8" FontWeight="Bold"
                                                TextTrimming="CharacterEllipsis" />
                                     <TextBlock x:Name="ConfirmOsSub" Text="自动匹配对应系统的安全提速与清理方案"
-                                               Foreground="#9AA2B4" FontSize="10.2" Margin="0,2.5,0,0" TextWrapping="Wrap" />
+                                               Foreground="#6E6155" FontSize="10.3" Margin="0,2.5,0,0" TextWrapping="Wrap" />
                                 </StackPanel>
                                 <Border x:Name="ScanPillBorder" Grid.Column="1" VerticalAlignment="Center"
                                         Margin="10,0,0,0" Padding="9,5" CornerRadius="11"
-                                        Background="#1F10B981" BorderBrush="#4710B981" BorderThickness="1">
-                                    <TextBlock x:Name="ScanPillText" Text="扫描中…" Foreground="#6EE7B7"
+                                        Background="#1E1E7563" BorderBrush="#401E7563" BorderThickness="1">
+                                    <TextBlock x:Name="ScanPillText" Text="扫描中…" Foreground="#1B6B5A"
                                                FontSize="10.5" FontWeight="SemiBold" />
                                 </Border>
                             </Grid>
                         </Border>
 
-                        <!-- 优化预览分类（4 张精致卡片） -->
+                        <!-- 优化预览分类（4 张骨瓷卡片） -->
                         <StackPanel x:Name="ConfirmOptimizeBody">
                             <ItemsControl x:Name="PreviewGroupsList" Margin="0,0,0,10" />
                         </StackPanel>
 
                         <!-- 还原确认体 -->
-                        <Border x:Name="ConfirmRestoreBody" Visibility="Collapsed" Padding="14,13" CornerRadius="13"
-                                Background="#18F59E0B" BorderBrush="#40F59E0B" BorderThickness="1" Margin="0,0,0,10">
+                        <Border x:Name="ConfirmRestoreBody" Visibility="Collapsed" Padding="14,13" CornerRadius="15"
+                                Background="#20D97745" BorderBrush="#48D97745" BorderThickness="1" Margin="0,0,0,10">
                             <StackPanel>
-                                <TextBlock Text="即将还原首次优化前的系统默认基线" Foreground="#FDE68A"
-                                           FontSize="12.5" FontWeight="SemiBold" />
+                                <TextBlock Text="即将还原首次优化前的系统默认基线" Foreground="#A84A1E"
+                                           FontSize="12.5" FontWeight="Bold" />
                                 <TextBlock x:Name="RestoreSummaryText" Text="正在读取备份快照信息…"
-                                           Foreground="#E5E7EB" FontSize="11" LineHeight="18" TextWrapping="Wrap" Margin="0,6,0,0" />
+                                           Foreground="#3D342C" FontSize="11" LineHeight="18" TextWrapping="Wrap" Margin="0,6,0,0" />
                                 <TextBlock Text="• 仅恢复此前由 AuraDock 修改的注册表键值与已禁用的遥测任务，不影响个人文件。"
-                                           Foreground="#CBD5E1" FontSize="10.5" TextWrapping="Wrap" Margin="0,8,0,0" />
+                                           Foreground="#6E6155" FontSize="10.5" TextWrapping="Wrap" Margin="0,8,0,0" />
                             </StackPanel>
                         </Border>
 
                         <!-- 安全承诺小条 -->
-                        <Border Padding="11,8" CornerRadius="10" Background="#1019D2F2" BorderBrush="#2819D2F2" BorderThickness="1" Margin="0,0,0,11">
+                        <Border Padding="11,8" CornerRadius="12" Background="#143563F0" BorderBrush="#303563F0" BorderThickness="1" Margin="0,0,0,11">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xEA18;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                                           FontSize="11.5" Foreground="#7DD3FC" VerticalAlignment="Center" Margin="0,0,7,0" />
+                                           FontSize="11.5" Foreground="#274FD1" VerticalAlignment="Center" Margin="0,0,7,0" />
                                 <TextBlock x:Name="SafetyNoteText"
                                            Text="26 项安全优化 · 自动备份可还原 · 不碰杀毒 / 回收站 / 个人文件"
-                                           Foreground="#B6C6DF" FontSize="10.1" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="395" />
+                                           Foreground="#3B4F8A" FontSize="10.2" FontWeight="Medium" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="395" />
                             </StackPanel>
                         </Border>
 
                         <!-- 内联提示（如 UAC 取消） -->
-                        <Border x:Name="ConfirmNoticeBorder" Visibility="Collapsed" Padding="11,8" CornerRadius="10"
-                                Background="#24F59E0B" BorderBrush="#52F59E0B" BorderThickness="1" Margin="0,0,0,11">
-                            <TextBlock x:Name="ConfirmNoticeText" Foreground="#FDE68A" FontSize="11" TextWrapping="Wrap" />
+                        <Border x:Name="ConfirmNoticeBorder" Visibility="Collapsed" Padding="11,8" CornerRadius="11"
+                                Background="#22D97745" BorderBrush="#4ED97745" BorderThickness="1" Margin="0,0,0,11">
+                            <TextBlock x:Name="ConfirmNoticeText" Foreground="#A84A1E" FontSize="11" FontWeight="Medium" TextWrapping="Wrap" />
                         </Border>
 
                         <!-- 操作按钮 -->
@@ -533,38 +491,39 @@
 
                     <!-- ════════ 阶段 2：黑洞吞噬动画态 ════════ -->
                     <StackPanel x:Name="ProgressPanel" Margin="18,0,18,18" Visibility="Collapsed">
-                        <!-- 60fps 黑洞吞噬动效舞台 -->
-                        <local:BlackHoleVortexView x:Name="BlackHoleVortex" Height="214" Margin="0,0,0,10" />
+                        <!-- 60fps 黑洞吞噬动效视窗（嵌在暖瓷镜框中，保持深空震撼对比） -->
+                        <Border CornerRadius="18" BorderBrush="#3C443424" BorderThickness="1.2" Margin="0,0,0,10" ClipToBounds="True">
+                            <Border.Effect>
+                                <DropShadowEffect Color="#382A1A" BlurRadius="14" ShadowDepth="4" Direction="270" Opacity="0.16" />
+                            </Border.Effect>
+                            <local:BlackHoleVortexView x:Name="BlackHoleVortex" Height="214" />
+                        </Border>
 
                         <!-- 当前优化步骤聚焦 -->
                         <StackPanel HorizontalAlignment="Center" Margin="0,0,0,10">
-                            <Border HorizontalAlignment="Center" Padding="9,2.5" CornerRadius="9"
-                                    Background="#1C6384DE" BorderBrush="#406384DE" BorderThickness="1" Margin="0,0,0,5">
-                                <TextBlock x:Name="StepCounterPill" Text="步骤 0 / 26" Foreground="#C4D4FF"
-                                           FontSize="10" FontWeight="SemiBold" />
+                            <Border HorizontalAlignment="Center" Padding="10,2.5" CornerRadius="10"
+                                    Background="#1A3563F0" BorderBrush="#383563F0" BorderThickness="1" Margin="0,0,0,5">
+                                <TextBlock x:Name="StepCounterPill" Text="步骤 0 / 26" Foreground="#274FD1"
+                                           FontSize="10.2" FontWeight="SemiBold" />
                             </Border>
-                            <TextBlock x:Name="CurrentStepText" Text="正在准备黑洞吞噬引擎…" Foreground="#F8FAFC"
-                                       FontSize="12.8" FontWeight="SemiBold" TextAlignment="Center"
+                            <TextBlock x:Name="CurrentStepText" Text="正在准备黑洞吞噬引擎…" Foreground="#241D17"
+                                       FontSize="13" FontWeight="Bold" TextAlignment="Center"
                                        TextTrimming="CharacterEllipsis" MaxWidth="424" />
                         </StackPanel>
 
-                        <!-- 流光霓虹进度条 -->
-                        <Border x:Name="ShimmerTrack" Height="9" CornerRadius="4.5" Background="#20FFFFFF"
+                        <!-- 陶瓷流光进度条 -->
+                        <Border x:Name="ShimmerTrack" Height="9" CornerRadius="4.5" Background="#1C443424"
                                 Margin="0,0,0,11" SizeChanged="ShimmerTrack_SizeChanged">
                             <Grid>
                                 <Rectangle x:Name="ShimmerBarFill" HorizontalAlignment="Left" Height="9" Width="0"
-                                           RadiusX="4.5" RadiusY="4.5" Fill="{StaticResource AuroraBrush}">
-                                    <Rectangle.Effect>
-                                        <DropShadowEffect Color="#19D2F2" BlurRadius="10" ShadowDepth="0" Opacity="0.5" />
-                                    </Rectangle.Effect>
-                                </Rectangle>
+                                           RadiusX="4.5" RadiusY="4.5" Fill="{StaticResource ProgressCeramicBrush}" />
                                 <Canvas x:Name="ShimmerOverlayHost" Height="9" HorizontalAlignment="Left" Width="0"
                                         IsHitTestVisible="False">
                                     <Rectangle Width="84" Height="9" Opacity="0.72">
                                         <Rectangle.Fill>
                                             <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
                                                 <GradientStop Color="#00FFFFFF" Offset="0" />
-                                                <GradientStop Color="#AAFFFFFF" Offset="0.5" />
+                                                <GradientStop Color="#B8FFFFFF" Offset="0.5" />
                                                 <GradientStop Color="#00FFFFFF" Offset="1" />
                                             </LinearGradientBrush>
                                         </Rectangle.Fill>
@@ -576,33 +535,33 @@
                             </Grid>
                         </Border>
 
-                        <!-- 3 列实时遥测 -->
+                        <!-- 3 列实时遥测瓷卡 -->
                         <UniformGrid Columns="3" Margin="0,0,0,10">
-                            <Border Padding="8,8.5" Margin="0,0,4,0" CornerRadius="11" Background="#12FFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="1">
+                            <Border Padding="8,8.5" Margin="0,0,4,0" CornerRadius="13" Background="#F2FFFCF7" BorderBrush="#1A443424" BorderThickness="1">
                                 <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="预计剩余" Foreground="#8B94A7" FontSize="9.8" HorizontalAlignment="Center" />
-                                    <TextBlock x:Name="EtaValueText" Text="计算中…" Foreground="#F5F7FA"
-                                               FontSize="12.5" FontWeight="SemiBold" Margin="0,2.5,0,0" HorizontalAlignment="Center" />
+                                    <TextBlock Text="预计剩余" Foreground="#7C6F62" FontSize="9.8" HorizontalAlignment="Center" />
+                                    <TextBlock x:Name="EtaValueText" Text="计算中…" Foreground="#241D17"
+                                               FontSize="12.5" FontWeight="Bold" Margin="0,2.5,0,0" HorizontalAlignment="Center" />
                                 </StackPanel>
                             </Border>
-                            <Border Padding="8,8.5" Margin="2,0" CornerRadius="11" Background="#12FFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="1">
+                            <Border Padding="8,8.5" Margin="2,0" CornerRadius="13" Background="#F2FFFCF7" BorderBrush="#1A443424" BorderThickness="1">
                                 <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="已释放空间" Foreground="#8B94A7" FontSize="9.8" HorizontalAlignment="Center" />
-                                    <TextBlock x:Name="FreedValueText" Text="0 B" Foreground="#6EE7B7"
-                                               FontSize="12.5" FontWeight="SemiBold" Margin="0,2.5,0,0" HorizontalAlignment="Center" />
+                                    <TextBlock Text="已释放空间" Foreground="#7C6F62" FontSize="9.8" HorizontalAlignment="Center" />
+                                    <TextBlock x:Name="FreedValueText" Text="0 B" Foreground="#1B6B5A"
+                                               FontSize="12.5" FontWeight="Bold" Margin="0,2.5,0,0" HorizontalAlignment="Center" />
                                 </StackPanel>
                             </Border>
-                            <Border Padding="8,8.5" Margin="4,0,0,0" CornerRadius="11" Background="#12FFFFFF" BorderBrush="#1CFFFFFF" BorderThickness="1">
+                            <Border Padding="8,8.5" Margin="4,0,0,0" CornerRadius="13" Background="#F2FFFCF7" BorderBrush="#1A443424" BorderThickness="1">
                                 <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="完成进度" Foreground="#8B94A7" FontSize="9.8" HorizontalAlignment="Center" />
-                                    <TextBlock x:Name="ProgressCountText" Text="0 / 26" Foreground="#7DD3FC"
-                                               FontSize="12.5" FontWeight="SemiBold" Margin="0,2.5,0,0" HorizontalAlignment="Center" />
+                                    <TextBlock Text="完成进度" Foreground="#7C6F62" FontSize="9.8" HorizontalAlignment="Center" />
+                                    <TextBlock x:Name="ProgressCountText" Text="0 / 26" Foreground="#274FD1"
+                                               FontSize="12.5" FontWeight="Bold" Margin="0,2.5,0,0" HorizontalAlignment="Center" />
                                 </StackPanel>
                             </Border>
                         </UniformGrid>
 
                         <!-- 实时微日志流 -->
-                        <Border CornerRadius="12" Background="#0F000000" BorderBrush="#1EFFFFFF" BorderThickness="1" Padding="10,7">
+                        <Border CornerRadius="14" Background="#F6EFE6" BorderBrush="#1A443424" BorderThickness="1" Padding="10,7">
                             <ScrollViewer x:Name="LogScrollViewer" Style="{StaticResource LogScrollViewer}" Height="96"
                                           VerticalScrollBarVisibility="Auto">
                                 <StackPanel x:Name="LogItemsPanel" />
@@ -612,20 +571,19 @@
 
                     <!-- ════════ 阶段 3：战果报告态 ════════ -->
                     <StackPanel x:Name="ResultPanel" Margin="18,0,18,18" Visibility="Collapsed">
-                        <!-- 成功/提示徽章 -->
                         <Grid HorizontalAlignment="Center" Width="68" Height="68" Margin="0,4,0,10">
                             <Ellipse x:Name="ResultHalo" Width="68" Height="68" Opacity="0.24">
                                 <Ellipse.Fill>
                                     <RadialGradientBrush>
-                                        <GradientStop Color="#10B981" Offset="0" />
-                                        <GradientStop Color="#0019D2F2" Offset="1" />
+                                        <GradientStop Color="#1F8A70" Offset="0" />
+                                        <GradientStop Color="#001F8A70" Offset="1" />
                                     </RadialGradientBrush>
                                 </Ellipse.Fill>
                             </Ellipse>
                             <Border x:Name="ResultBadge" Width="52" Height="52" CornerRadius="26"
                                     Background="{StaticResource EmeraldCyanBrush}" RenderTransformOrigin="0.5,0.5">
                                 <Border.Effect>
-                                    <DropShadowEffect Color="#10B981" BlurRadius="16" ShadowDepth="0" Opacity="0.55" />
+                                    <DropShadowEffect Color="#1F8A70" BlurRadius="14" ShadowDepth="3" Direction="270" Opacity="0.34" />
                                 </Border.Effect>
                                 <Border.RenderTransform>
                                     <ScaleTransform x:Name="ResultBadgeScale" ScaleX="1" ScaleY="1" />
@@ -637,53 +595,53 @@
                             </Border>
                         </Grid>
 
-                        <TextBlock x:Name="ResultTitleText" Text="系统优化完成！" Foreground="#F8FAFC"
-                                   FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="ResultTitleText" Text="系统优化完成！" Foreground="#241D17"
+                                   FontSize="16" FontWeight="Bold" HorizontalAlignment="Center" />
                         <TextBlock x:Name="ResultSubtitleText" Text="已安全完成全部优化项目并自动保存默认备份"
-                                   Foreground="#9AA2B4" FontSize="11" HorizontalAlignment="Center" Margin="0,4,0,13" TextWrapping="Wrap" />
+                                   Foreground="#6E6155" FontSize="11" HorizontalAlignment="Center" Margin="0,4,0,13" TextWrapping="Wrap" />
 
                         <!-- 3 列战果统计 -->
                         <UniformGrid Columns="3" Margin="0,0,0,12">
-                            <Border Padding="8,10" Margin="0,0,4,0" CornerRadius="12" Background="#14FFFFFF" BorderBrush="#22FFFFFF" BorderThickness="1">
+                            <Border Padding="8,10" Margin="0,0,4,0" CornerRadius="14" Background="#F2FFFCF7" BorderBrush="#1A443424" BorderThickness="1">
                                 <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock x:Name="Stat1Label" Text="已优化项目" Foreground="#8B94A7" FontSize="9.8" HorizontalAlignment="Center" />
-                                    <TextBlock x:Name="Stat1Value" Text="26 / 26" Foreground="#7DD3FC"
-                                               FontSize="14" FontWeight="Bold" Margin="0,3,0,0" HorizontalAlignment="Center" />
+                                    <TextBlock x:Name="Stat1Label" Text="已优化项目" Foreground="#7C6F62" FontSize="9.8" HorizontalAlignment="Center" />
+                                    <TextBlock x:Name="Stat1Value" Text="26 / 26" Foreground="#274FD1"
+                                               FontSize="14.5" FontWeight="Bold" Margin="0,3,0,0" HorizontalAlignment="Center" />
                                 </StackPanel>
                             </Border>
-                            <Border Padding="8,10" Margin="2,0" CornerRadius="12" Background="#14FFFFFF" BorderBrush="#22FFFFFF" BorderThickness="1">
+                            <Border Padding="8,10" Margin="2,0" CornerRadius="14" Background="#F2FFFCF7" BorderBrush="#1A443424" BorderThickness="1">
                                 <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock x:Name="Stat2Label" Text="共释放空间" Foreground="#8B94A7" FontSize="9.8" HorizontalAlignment="Center" />
-                                    <TextBlock x:Name="Stat2Value" Text="0 B" Foreground="#6EE7B7"
-                                               FontSize="14" FontWeight="Bold" Margin="0,3,0,0" HorizontalAlignment="Center" />
+                                    <TextBlock x:Name="Stat2Label" Text="共释放空间" Foreground="#7C6F62" FontSize="9.8" HorizontalAlignment="Center" />
+                                    <TextBlock x:Name="Stat2Value" Text="0 B" Foreground="#1B6B5A"
+                                               FontSize="14.5" FontWeight="Bold" Margin="0,3,0,0" HorizontalAlignment="Center" />
                                 </StackPanel>
                             </Border>
-                            <Border Padding="8,10" Margin="4,0,0,0" CornerRadius="12" Background="#14FFFFFF" BorderBrush="#22FFFFFF" BorderThickness="1">
+                            <Border Padding="8,10" Margin="4,0,0,0" CornerRadius="14" Background="#F2FFFCF7" BorderBrush="#1A443424" BorderThickness="1">
                                 <StackPanel HorizontalAlignment="Center">
-                                    <TextBlock Text="总耗时" Foreground="#8B94A7" FontSize="9.8" HorizontalAlignment="Center" />
-                                    <TextBlock x:Name="Stat3Value" Text="0.0 秒" Foreground="#E9D5FF"
-                                               FontSize="14" FontWeight="Bold" Margin="0,3,0,0" HorizontalAlignment="Center" />
+                                    <TextBlock Text="总耗时" Foreground="#7C6F62" FontSize="9.8" HorizontalAlignment="Center" />
+                                    <TextBlock x:Name="Stat3Value" Text="0.0 秒" Foreground="#B85A2D"
+                                               FontSize="14.5" FontWeight="Bold" Margin="0,3,0,0" HorizontalAlignment="Center" />
                                 </StackPanel>
                             </Border>
                         </UniformGrid>
 
                         <!-- 执行明细 -->
-                        <Border CornerRadius="12" Background="#0F000000" BorderBrush="#1EFFFFFF" BorderThickness="1" Padding="10,8" Margin="0,0,0,12">
+                        <Border CornerRadius="14" Background="#F6EFE6" BorderBrush="#1A443424" BorderThickness="1" Padding="10,8" Margin="0,0,0,12">
                             <ScrollViewer Style="{StaticResource LogScrollViewer}" MaxHeight="96" VerticalScrollBarVisibility="Auto">
                                 <StackPanel x:Name="ResultLogsPanel" />
                             </ScrollViewer>
                         </Border>
 
                         <!-- 可选：刷新资源管理器提示卡片 -->
-                        <Border x:Name="ExplorerHintCard" Visibility="Collapsed" Padding="12,10" CornerRadius="12"
-                                Background="#166384DE" BorderBrush="#386384DE" BorderThickness="1" Margin="0,0,0,12">
+                        <Border x:Name="ExplorerHintCard" Visibility="Collapsed" Padding="12,10" CornerRadius="14"
+                                Background="#143563F0" BorderBrush="#343563F0" BorderThickness="1" Margin="0,0,0,12">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Grid.Column="0" Text="部分任务栏与搜索项将在刷新资源管理器后生效。"
-                                           Foreground="#D6DCE8" FontSize="10.5" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                           Foreground="#3B4F8A" FontSize="10.5" FontWeight="Medium" TextWrapping="Wrap" VerticalAlignment="Center" />
                                 <Button x:Name="RefreshExplorerBtn" Grid.Column="1" Content="刷新资源管理器"
                                         Style="{StaticResource SoftPillBtn}" Margin="10,0,0,0" VerticalAlignment="Center"
                                         Click="RefreshExplorer_Click" />

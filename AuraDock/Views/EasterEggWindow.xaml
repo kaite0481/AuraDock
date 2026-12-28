@@ -1,0 +1,194 @@
+<Window x:Class="AuraDock.Views.EasterEggWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="AuraDock · 隐藏彩蛋已解锁"
+        Icon="pack://application:,,,/Assets/Icons/app.ico"
+        Width="456"
+        SizeToContent="Height"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        FontFamily="Microsoft YaHei UI, Segoe UI"
+        KeyDown="Window_KeyDown">
+
+    <Window.Resources>
+        <LinearGradientBrush x:Key="CobaltPrimaryBrush" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#325FE8" Offset="0" />
+            <GradientStop Color="#587EF8" Offset="1" />
+        </LinearGradientBrush>
+
+        <LinearGradientBrush x:Key="ShellBgBrush" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FAF6F0" Offset="0" />
+            <GradientStop Color="#F4ECE0" Offset="0.6" />
+            <GradientStop Color="#EFE4D4" Offset="1" />
+        </LinearGradientBrush>
+
+        <LinearGradientBrush x:Key="PorcelainRimBrush" StartPoint="0,0" EndPoint="0,1">
+            <GradientStop Color="#FFFFFFFF" Offset="0" />
+            <GradientStop Color="#38D97745" Offset="0.55" />
+            <GradientStop Color="#24443424" Offset="1" />
+        </LinearGradientBrush>
+    </Window.Resources>
+
+    <Grid Background="Transparent">
+        <Border Margin="20" Background="{StaticResource ShellBgBrush}" CornerRadius="22"
+                BorderBrush="{StaticResource PorcelainRimBrush}" BorderThickness="1.3" RenderTransformOrigin="0.5,0.5">
+            <Border.Effect>
+                <DropShadowEffect Color="#382A1A" BlurRadius="24" ShadowDepth="7" Direction="270" Opacity="0.22" />
+            </Border.Effect>
+            <Border.RenderTransform>
+                <ScaleTransform x:Name="PopScale" ScaleX="0.92" ScaleY="0.92" />
+            </Border.RenderTransform>
+
+            <Grid x:Name="InnerClipGrid" ClipToBounds="True" SizeChanged="InnerClipGrid_SizeChanged">
+                <!-- 柔和窑变暖金与天青背景陶釉晕 -->
+                <Ellipse Width="230" Height="230" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-75,-95,0,0" Opacity="0.24" IsHitTestVisible="False">
+                    <Ellipse.Fill>
+                        <RadialGradientBrush>
+                            <GradientStop Color="#F0B15A" Offset="0" />
+                            <GradientStop Color="#00F0B15A" Offset="1" />
+                        </RadialGradientBrush>
+                    </Ellipse.Fill>
+                </Ellipse>
+                <Ellipse Width="220" Height="220" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-85,-75,0" Opacity="0.16" IsHitTestVisible="False">
+                    <Ellipse.Fill>
+                        <RadialGradientBrush>
+                            <GradientStop Color="#587EF8" Offset="0" />
+                            <GradientStop Color="#00587EF8" Offset="1" />
+                        </RadialGradientBrush>
+                    </Ellipse.Fill>
+                </Ellipse>
+
+                <StackPanel Margin="22,16,22,22">
+                    <!-- 顶部关闭 -->
+                    <Grid Height="26" Background="Transparent" MouseLeftButtonDown="Header_MouseDown">
+                        <Border HorizontalAlignment="Left" Padding="10,3" CornerRadius="10"
+                                Background="#24D97745" BorderBrush="#4CD97745" BorderThickness="1">
+                            <TextBlock Text="✨ 隐藏彩蛋已发现" Foreground="#B45324" FontSize="10.2" FontWeight="SemiBold" />
+                        </Border>
+                        <Button HorizontalAlignment="Right" Width="26" Height="26" Cursor="Hand" Focusable="False" Click="Close_Click">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="Bd" Background="Transparent" CornerRadius="8">
+                                        <TextBlock Text="&#xE711;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10"
+                                                   Foreground="#7C6F62" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="#14443424" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                    </Grid>
+
+                    <!-- 3D 蜜金陶瓷密匙图标 -->
+                    <Grid HorizontalAlignment="Center" Width="98" Height="98" Margin="0,8,0,10">
+                        <Ellipse Width="98" Height="98" Opacity="0.34" RenderTransformOrigin="0.5,0.5">
+                            <Ellipse.Fill>
+                                <RadialGradientBrush>
+                                    <GradientStop Color="#F5B95B" Offset="0" />
+                                    <GradientStop Color="#44E08A58" Offset="0.55" />
+                                    <GradientStop Color="#00E08A58" Offset="1" />
+                                </RadialGradientBrush>
+                            </Ellipse.Fill>
+                            <Ellipse.RenderTransform>
+                                <ScaleTransform x:Name="AuraScale" ScaleX="1" ScaleY="1" />
+                            </Ellipse.RenderTransform>
+                        </Ellipse>
+                        <Image Width="78" Height="78" Stretch="Uniform"
+                               RenderOptions.BitmapScalingMode="HighQuality"
+                               Source="pack://application:,,,/Assets/Icons/3d/ic_secret.png">
+                            <Image.Effect>
+                                <DropShadowEffect Color="#9A6218" BlurRadius="14" ShadowDepth="4" Direction="270" Opacity="0.26" />
+                            </Image.Effect>
+                        </Image>
+                    </Grid>
+
+                    <TextBlock Text="恭喜你连点 10 次解锁秘密！" Foreground="#241D17" FontSize="16"
+                               FontWeight="Bold" HorizontalAlignment="Center" />
+                    <TextBlock Text="这是「黑洞一键系统优化」的专属解锁密码，请妥善保管~"
+                               Foreground="#6E6155" FontSize="11.2" HorizontalAlignment="Center" Margin="0,4,0,14" TextAlignment="Center" />
+
+                    <!-- 暖瓷密匙保险盒 -->
+                    <Border Padding="14,13" CornerRadius="16" Background="#F5FFFCF7"
+                            BorderBrush="#48D97745" BorderThickness="1.2" Margin="0,0,0,14">
+                        <Border.Effect>
+                            <DropShadowEffect Color="#382A1A" BlurRadius="12" ShadowDepth="2" Direction="270" Opacity="0.06" />
+                        </Border.Effect>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                <TextBlock Text="系统优化专属密码" Foreground="#B85A2D" FontSize="10" FontWeight="SemiBold" />
+                                <TextBlock x:Name="SecretPasswordText" Text="•••••••••••"
+                                           Foreground="#241D17" FontSize="19" FontWeight="Bold"
+                                           FontFamily="Consolas, Segoe UI" Margin="0,3,0,0" />
+                            </StackPanel>
+                            <Button x:Name="CopyBtn" Grid.Column="1" Height="32" Padding="14,0" Cursor="Hand" Focusable="False"
+                                    VerticalAlignment="Center" Click="Copy_Click">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="Bd" Background="#20D97745" BorderBrush="#4CD97745" BorderThickness="1" CornerRadius="16" Padding="{TemplateBinding Padding}">
+                                            <TextBlock x:Name="CopyLabel" Text="复制密码" Foreground="#B45324" FontSize="11.2" FontWeight="SemiBold"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Bd" Property="Background" Value="#34D97745" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <!-- 操作按钮 -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="100" />
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0" Height="38" Cursor="Hand" Focusable="False" Click="GoOptimizer_Click">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border Background="{StaticResource CobaltPrimaryBrush}" CornerRadius="19">
+                                        <Border.Effect>
+                                            <DropShadowEffect Color="#325FE8" BlurRadius="14" ShadowDepth="3" Direction="270" Opacity="0.28" />
+                                        </Border.Effect>
+                                        <TextBlock Text="复制并打开系统优化" Foreground="White" FontSize="12.2" FontWeight="SemiBold"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                        <Button Grid.Column="2" Height="38" Cursor="Hand" Focusable="False" Click="Close_Click">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="Bd" Background="#10443424" BorderBrush="#20443424" BorderThickness="1" CornerRadius="19">
+                                        <TextBlock Text="收好秘密" Foreground="#4A3E33" FontSize="12" FontWeight="Medium" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="#1C443424" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                    </Grid>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

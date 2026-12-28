@@ -4,23 +4,23 @@
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
 
-        <!-- 全局暗色右键菜单（所有窗口 / 托盘共用） -->
+        <!-- 全局暖白陶釉右键菜单（所有窗口 / 托盘共用，资源键名保持兼容） -->
         <Style x:Key="DarkContextMenu" TargetType="ContextMenu">
-            <Setter Property="Background" Value="#F21A1D25" />
-            <Setter Property="BorderBrush" Value="#33FFFFFF" />
+            <Setter Property="Background" Value="#FAFBF7F1" />
+            <Setter Property="BorderBrush" Value="#24443424" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="2" />
+            <Setter Property="Padding" Value="3" />
             <Setter Property="HasDropShadow" Value="True" />
             <Setter Property="FontFamily" Value="Microsoft YaHei UI, Segoe UI" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ContextMenu">
-                        <Border Background="{TemplateBinding Background}"
+                        <Border Background="#FAFDF9F3"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="10" Padding="2" Margin="0,0,8,8">
+                                CornerRadius="14" Padding="3" Margin="0,0,10,10">
                             <Border.Effect>
-                                <DropShadowEffect Color="Black" BlurRadius="18" ShadowDepth="4" Direction="270" Opacity="0.5" />
+                                <DropShadowEffect Color="#382A1A" BlurRadius="20" ShadowDepth="5" Direction="270" Opacity="0.18" />
                             </Border.Effect>
                             <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
                         </Border>
@@ -30,29 +30,29 @@
         </Style>
 
         <Style x:Key="DarkMenuItem" TargetType="MenuItem">
-            <Setter Property="Foreground" Value="#F2F4F8" />
+            <Setter Property="Foreground" Value="#29221C" />
             <Setter Property="FontSize" Value="12.5" />
-            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="Padding" Value="10,6.5" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="MenuItem">
                         <Grid>
-                            <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Margin="4,1"
+                            <Border x:Name="Bd" Background="Transparent" CornerRadius="9" Margin="3,1.5"
                                     Padding="{TemplateBinding Padding}">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="16" />
+                                        <ColumnDefinition Width="18" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <Path x:Name="Check" Grid.Column="0"
-                                          Data="M0,4 L3.2,7.2 L8.5,0.5" Stroke="#5FD8F5" StrokeThickness="1.7"
+                                          Data="M0,4 L3.2,7.2 L8.5,0.5" Stroke="#3563F0" StrokeThickness="1.9"
                                           StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                           Visibility="Collapsed" VerticalAlignment="Center" />
                                     <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True"
                                                       VerticalAlignment="Center" />
-                                    <Path x:Name="Arrow" Grid.Column="2" Data="M0,0 L4,4 L0,8" Stroke="#8C93A6"
-                                          StrokeThickness="1.4" Visibility="Collapsed" VerticalAlignment="Center"
+                                    <Path x:Name="Arrow" Grid.Column="2" Data="M0,0 L4,4 L0,8" Stroke="#8A7A6B"
+                                          StrokeThickness="1.5" Visibility="Collapsed" VerticalAlignment="Center"
                                           Margin="10,0,2,0" />
                                 </Grid>
                             </Border>
@@ -60,10 +60,10 @@
                             <Popup x:Name="PART_Popup" Placement="Right" HorizontalOffset="-2"
                                    IsOpen="{TemplateBinding IsSubmenuOpen}" AllowsTransparency="True"
                                    Focusable="False" PopupAnimation="Fade">
-                                <Border Background="#F21A1D25" BorderBrush="#33FFFFFF" BorderThickness="1"
-                                        CornerRadius="10" Padding="2" Margin="0,0,8,8">
+                                <Border Background="#FAFDF9F3" BorderBrush="#24443424" BorderThickness="1"
+                                        CornerRadius="14" Padding="3" Margin="0,0,10,10">
                                     <Border.Effect>
-                                        <DropShadowEffect Color="Black" BlurRadius="18" ShadowDepth="4" Direction="270" Opacity="0.5" />
+                                        <DropShadowEffect Color="#382A1A" BlurRadius="20" ShadowDepth="5" Direction="270" Opacity="0.18" />
                                     </Border.Effect>
                                     <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
                                 </Border>
@@ -71,7 +71,8 @@
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsHighlighted" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#22FFFFFF" />
+                                <Setter TargetName="Bd" Property="Background" Value="#14D97745" />
+                                <Setter Property="Foreground" Value="#241D17" />
                             </Trigger>
                             <Trigger Property="Role" Value="SubmenuHeader">
                                 <Setter TargetName="Arrow" Property="Visibility" Value="Visible" />
@@ -92,26 +93,29 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Separator">
-                        <Border Height="1" Background="#1FFFFFFF" Margin="12,5" />
+                        <Border Height="1" Background="#16443424" Margin="12,5" />
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
 
         <Style x:Key="DockToolTip" TargetType="ToolTip">
-            <Setter Property="Background" Value="#E6161921" />
-            <Setter Property="Foreground" Value="#F5F7FA" />
-            <Setter Property="BorderBrush" Value="#33FFFFFF" />
+            <Setter Property="Background" Value="#FAFDF9F3" />
+            <Setter Property="Foreground" Value="#29221C" />
+            <Setter Property="BorderBrush" Value="#24443424" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="FontSize" Value="11.5" />
-            <Setter Property="Padding" Value="8,3" />
+            <Setter Property="Padding" Value="9,4" />
             <Setter Property="HasDropShadow" Value="False" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ToolTip">
                         <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="9"
                                 Padding="{TemplateBinding Padding}">
+                            <Border.Effect>
+                                <DropShadowEffect Color="#382A1A" BlurRadius="10" ShadowDepth="2" Direction="270" Opacity="0.14" />
+                            </Border.Effect>
                             <ContentPresenter />
                         </Border>
                     </ControlTemplate>

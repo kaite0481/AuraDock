@@ -14,6 +14,7 @@ public class DockItemView : FrameworkElement
     public DockItem Item { get; }
     public ImageSource? Icon { get; set; }
     public bool ShowReflection { get; set; } = true;
+    public bool CeramicBase { get; set; } = true;
     public double ReflectionRatio { get; set; } = 0.42;
     public double BaseSize { get; set; } = 48;
     public double BottomPad { get; set; } = 4;
@@ -68,26 +69,27 @@ public class DockItemView : FrameworkElement
         dc.DrawImage(Icon, new Rect(cx - sw / 2, iconBottom - sh - Lift, sw, sh));
         dc.Pop();
 
-        // 镜面倒影：随离地高度轻微下移并变淡
+        // 镜面倒影：随离地高度轻微下移并变淡；开启骨瓷底座时柔和收敛在底座圆角边缘以内，绝不溢出外框
         if (ShowReflection && reflH > 1)
         {
-            double ry = iconBottom + 2 + Lift * 0.45;
+            double drawReflH = CeramicBase ? Math.Min(reflH, Math.Max(8, BaseSize * 0.24)) : reflH;
+            double ry = iconBottom + 2 + Lift * (CeramicBase ? 0.22 : 0.45);
             double rw = sw;
-            double op = 0.42 * Math.Clamp(1 - Lift / 46.0, 0.25, 1.0);
+            double op = (CeramicBase ? 0.28 : 0.42) * Math.Clamp(1 - Lift / 46.0, 0.25, 1.0);
 
             var mask = new LinearGradientBrush
             {
                 MappingMode = BrushMappingMode.Absolute,
                 StartPoint = new Point(0, ry),
-                EndPoint = new Point(0, ry + reflH)
+                EndPoint = new Point(0, ry + drawReflH)
             };
             mask.GradientStops.Add(new GradientStop(Color.FromArgb(255, 255, 255, 255), 0));
             mask.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 1));
 
             dc.PushOpacity(op);
             dc.PushOpacityMask(mask);
-            dc.PushTransform(new ScaleTransform(1, -1, 0, ry + reflH / 2));
-            dc.DrawImage(Icon, new Rect(cx - rw / 2, ry, rw, reflH));
+            dc.PushTransform(new ScaleTransform(1, -1, 0, ry + drawReflH / 2));
+            dc.DrawImage(Icon, new Rect(cx - rw / 2, ry, rw, drawReflH));
             dc.Pop();
             dc.Pop();
             dc.Pop();
@@ -104,10 +106,13 @@ public class DockItemView : FrameworkElement
             dc.DrawEllipse(core, null, new Point(cx, h - 5), 2.0, 2.0);
         }
 
-        // 运行中指示点：画在图标正下方（倒影区上方），白点 = 该应用有打开的窗口
+        // 运行中指示点：陶瓷底座下用暖陶橘瓷珠，纯透明下用柔白光点
         if (IsRunning)
         {
-            double dotY = Math.Min(h - 3, iconBottom + reflH * 0.55);
+            double dotY = CeramicBase
+                ? Math.Min(h - 6, iconBottom + Math.Min(11, reflH * 0.45))
+                : Math.Min(h - 3, iconBottom + reflH * 0.55);
+            var c = CeramicBase ? Color.FromRgb(0xD9, 0x77, 0x45) : Colors.White;
             var glow = new RadialGradientBrush
             {
                 GradientOrigin = new Point(0.5, 0.5),
@@ -115,14 +120,14 @@ public class DockItemView : FrameworkElement
                 RadiusX = 0.5,
                 RadiusY = 0.5
             };
-            glow.GradientStops.Add(new GradientStop(Color.FromArgb(120, 255, 255, 255), 0));
-            glow.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 1));
+            glow.GradientStops.Add(new GradientStop(Color.FromArgb(120, c.R, c.G, c.B), 0));
+            glow.GradientStops.Add(new GradientStop(Color.FromArgb(0, c.R, c.G, c.B), 1));
             glow.Freeze();
             dc.DrawEllipse(glow, null, new Point(cx, dotY), 6, 6);
 
-            var dot = new SolidColorBrush(Color.FromArgb(230, 255, 255, 255));
+            var dot = new SolidColorBrush(Color.FromArgb(240, c.R, c.G, c.B));
             dot.Freeze();
-            dc.DrawEllipse(dot, null, new Point(cx, dotY), 1.8, 1.8);
+            dc.DrawEllipse(dot, null, new Point(cx, dotY), 2.2, 2.2);
         }
     }
 }
@@ -133,6 +138,7 @@ public class DockStrip : Panel
     public double BaseSize { get; set; } = 48;
     public double Spacing { get; set; } = 18;
     public double ReflectionRatio { get; set; } = 0.42;
+    public bool CeramicBase { get; set; } = true;
 
     /// <summary>上方预留：按图标大小动态计算，保证弹跳/波浪放大不切顶。</summary>
     public double TopPad => Math.Ceiling(Math.Max(48, BaseSize * 0.70));
@@ -186,11 +192,50 @@ public class DockStrip : Panel
 
     protected override void OnRender(DrawingContext dc)
     {
+        // 温润骨瓷玻璃底座（与控制中心暖白陶瓷美学呼应，支持在控制中心关闭）
+        if (CeramicBase && InternalChildren.Count > 0)
+        {
+            double offset = SidePad + Math.Max(0, (ActualWidth - DesiredWidth) / 2);
+            double padX = Math.Max(16, BaseSize * 0.32);
+            double padTop = Math.Max(10, BaseSize * 0.18);
+            double padBottom = Math.Max(16, BaseSize * 0.32);
+            double iconBottom = ActualHeight - BottomPad - BaseSize * ReflectionRatio - 2;
+            double barX = Math.Max(4, offset - padX);
+            double barW = Math.Min(ActualWidth - 8, ContentWidth + padX * 2);
+            double barY = Math.Max(4, iconBottom - BaseSize - padTop);
+            double barH = Math.Min(ActualHeight - barY - 4, BaseSize + padTop + padBottom);
+            double radius = Math.Min(26, barH * 0.36);
+
+            // 柔暖陶石底影层
+            var shadowBrush = new SolidColorBrush(Color.FromArgb(0x28, 0x2A, 0x1E, 0x14));
+            shadowBrush.Freeze();
+            dc.DrawRoundedRectangle(shadowBrush, null, new Rect(barX + 1, barY + 4, barW, barH), radius, radius);
+
+            // 奶白骨瓷半透渐变主体
+            var bodyBrush = new LinearGradientBrush(
+                new GradientStopCollection
+                {
+                    new(Color.FromArgb(0xEC, 0xFF, 0xFD, 0xF9), 0.0),
+                    new(Color.FromArgb(0xDC, 0xF6, 0xEE, 0xE2), 1.0)
+                },
+                new Point(0, 0), new Point(0, 1));
+            bodyBrush.Freeze();
+
+            var rimPen = new Pen(new SolidColorBrush(Color.FromArgb(0xE8, 0xFF, 0xFF, 0xFF)), 1.3);
+            rimPen.Freeze();
+
+            var outerBorder = new Pen(new SolidColorBrush(Color.FromArgb(0x2C, 0x44, 0x34, 0x24)), 1.0);
+            outerBorder.Freeze();
+
+            dc.DrawRoundedRectangle(bodyBrush, outerBorder, new Rect(barX, barY, barW, barH), radius, radius);
+            dc.DrawRoundedRectangle(null, rimPen, new Rect(barX + 1.1, barY + 1.1, Math.Max(2, barW - 2.2), Math.Max(2, barH - 2.2)), Math.Max(2, radius - 1), Math.Max(2, radius - 1));
+        }
+
         if (_insertIndex < 0) return;
         double x = Math.Clamp(SidePad + _insertIndex * SlotWidth - Spacing / 2, 2, Math.Max(3, ActualWidth - 3));
         double top = TopPad - 4;
         double h = Math.Max(12, ActualHeight - top - 6);
-        var brush = new SolidColorBrush(Color.FromArgb(220, 255, 255, 255));
+        var brush = new SolidColorBrush(CeramicBase ? Color.FromArgb(230, 0x35, 0x63, 0xF0) : Color.FromArgb(220, 255, 255, 255));
         brush.Freeze();
         dc.DrawRoundedRectangle(brush, null, new Rect(x - 1.5, top, 3, h), 1.5, 1.5);
     }

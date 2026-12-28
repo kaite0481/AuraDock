@@ -90,6 +90,70 @@ public sealed class TaskbarTransparencyService : IDisposable
     private static extern bool IsWindowVisible(IntPtr hWnd);
 
     [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern bool IsZoomed(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetDC(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteDC(IntPtr hdc);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateDIBSection(IntPtr hdc, ref BITMAPINFO pbmi, uint iUsage, out IntPtr ppvBits, IntPtr hSection, uint dwOffset);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr SelectObject(IntPtr hdc, IntPtr hgdiobj);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteObject(IntPtr hObject);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool BitBlt(IntPtr hdcDest, int nXDest, int nYDest, int nWidth, int nHeight, IntPtr hdcSrc, int nXSrc, int nYSrc, uint dwRop);
+
+    private const uint SRCCOPY = 0x00CC0020;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT
+    {
+        public int Left, Top, Right, Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BITMAPINFOHEADER
+    {
+        public uint biSize;
+        public int biWidth;
+        public int biHeight;
+        public ushort biPlanes;
+        public ushort biBitCount;
+        public uint biCompression;
+        public uint biSizeImage;
+        public int biXPelsPerMeter;
+        public int biYPelsPerMeter;
+        public uint biClrUsed;
+        public uint biClrImportant;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct BITMAPINFO
+    {
+        public BITMAPINFOHEADER bmiHeader;
+        public uint bmiColors;
+    }
+
+    [DllImport("user32.dll")]
     private static extern bool EnumWindows(EnumWindowsProc cb, IntPtr param);
 
     [DllImport("user32.dll")]
@@ -193,6 +257,11 @@ public sealed class TaskbarTransparencyService : IDisposable
     private bool _disposed;
     private bool _autoRestartedOnce;
     private bool _restartingExplorer;
+    private int _blackStreak;
+    private int _autoHealCount;
+    private DateTime _lastAutoHealUtc = DateTime.MinValue;
+    private DateTime _engineStartUtc = DateTime.MinValue;
+    private DispatcherTimer? _visualVerifyTimer;
 
     public string Mode => _mode;
     public bool IsActive => _mode != "Off";
@@ -207,6 +276,23 @@ public sealed class TaskbarTransparencyService : IDisposable
         {
             if (IsWindows10) SetStatus(LegacyTaskbarAccentService.Instance.Status);
         };
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+    }
+
+    private void OnUserPreferenceChanged(object? sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+    {
+        if (IsWindows10 || _disposed || _mode == "Off") return;
+        // 系统深浅主题/透明设置切换后，重置自愈计数并在 2 秒后复检任务栏状态
+        _autoHealCount = 0;
+        _blackStreak = 0;
+        Application.Current?.Dispatcher.BeginInvoke(new Action(() => ScheduleVisualHealthCheck(2200, allowImmediateAutoHeal: true)));
+    }
+
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e)
+    {
+        if (IsWindows10 || _disposed || _mode == "Off") return;
+        Application.Current?.Dispatcher.BeginInvoke(new Action(() => ScheduleVisualHealthCheck(2200, allowImmediateAutoHeal: true)));
     }
 
     private static string BaseDir => Path.Combine(
@@ -217,7 +303,7 @@ public sealed class TaskbarTransparencyService : IDisposable
 
     #region 对外入口
 
-    public void Apply(string mode, bool force = false)
+    public void Apply(string mode, bool force = false, bool afterUpgrade = false)
     {
         // Windows 10：任务栏是传统 Win32 窗口，直接走 SWCA，无需 TranslucentTB / explorer 重启
         if (IsWindows10)
@@ -230,16 +316,19 @@ public sealed class TaskbarTransparencyService : IDisposable
 
         var m = Normalize(mode);
 
-        if (!force && m == _mode && (m == "Off" ? _proc == null : IsEngineRunning()))
+        if (!force && !afterUpgrade && m == _mode && (m == "Off" ? _proc == null : IsEngineRunning()))
             return;
 
         _mode = m;
         _probeTimer?.Stop();
+        _visualVerifyTimer?.Stop();
+        _blackStreak = 0;
 
         if (m == "Off")
         {
             StopEngine();
-            RestoreSystemAccent();
+            // Win11 严禁调用 Win10 SWCA RestoreSystemAccent()，否则会破坏 XAML 合成层导致任务栏黑不溜秋
+            if (IsWindows10) RestoreSystemAccent();
             SetStatus("未开启");
             _watch?.Stop();
             return;
@@ -264,16 +353,29 @@ public sealed class TaskbarTransparencyService : IDisposable
             EnsureExtracted();
             WriteSettings(m);
 
+            // 关键诊断：在我们启动 TranslucentTB 之前，explorer.exe 里若已残留旧进程留下的 ExplorerTAP.dll，
+            // 说明这是覆盖升级/重启后的“陈旧注入态”，极易出现任务栏黑不溜秋，绝不能直接信任旧 DLL！
+            bool hadStaleTapBeforeStart = !IsEngineRunning() && IsTapInjected();
+
             if (!IsEngineRunning())
             {
                 StartEngine();
+                _engineStartUtc = DateTime.UtcNow;
                 StartWatch();
             }
 
-            // 智能判断：如果 ExplorerTAP.dll 已经注入进 explorer.exe，无需重启资源管理器，零闪屏秒生效
+            if (hadStaleTapBeforeStart || afterUpgrade)
+            {
+                SetStatus("正在验证任务栏透明状态…");
+                ScheduleVisualHealthCheck(afterUpgrade ? 1600 : 1800, allowImmediateAutoHeal: true);
+                return;
+            }
+
+            // 正常已运行态切换档位：如果 TAP 已注入，直接生效并顺手做一次静默视觉自检
             if (IsTapInjected())
             {
                 SetStatus(ActiveStatusText(m, "已生效"));
+                ScheduleVisualHealthCheck(1800, allowImmediateAutoHeal: false);
                 return;
             }
 
@@ -285,6 +387,198 @@ public sealed class TaskbarTransparencyService : IDisposable
         {
             StopEngine();
             SetStatus("启动失败：" + ex.Message);
+        }
+    }
+
+    /// <summary>延迟检测真实任务栏画面：若检测到任务栏卡在纯黑/不透明异常状态，自动刷新一次任务栏自愈。</summary>
+    private void ScheduleVisualHealthCheck(int delayMs, bool allowImmediateAutoHeal)
+    {
+        if (IsWindows10 || _disposed || _mode == "Off") return;
+        _visualVerifyTimer?.Stop();
+        _visualVerifyTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Math.Max(600, delayMs)) };
+        _visualVerifyTimer.Tick += (s, args) =>
+        {
+            ((DispatcherTimer)s!).Stop();
+            if (_disposed || _mode == "Off" || _restartingExplorer) return;
+
+            if (!IsTapInjected() || IsTaskbarVisuallyStuckDark(_mode))
+            {
+                if (allowImmediateAutoHeal && CanAutoHealNow())
+                {
+                    _autoHealCount++;
+                    _lastAutoHealUtc = DateTime.UtcNow;
+                    _autoRestartedOnce = true;
+                    _ = ExecuteExplorerRestartAsync(isAutoHeal: true);
+                    return;
+                }
+            }
+
+            SetStatus(ActiveStatusText(_mode, "已生效"));
+        };
+        _visualVerifyTimer.Start();
+    }
+
+    private bool CanAutoHealNow()
+    {
+        if (_restartingExplorer || _disposed || _mode == "Off") return false;
+        if (_autoHealCount >= 2) return false;
+        if ((DateTime.UtcNow - _lastAutoHealUtc).TotalSeconds < 90) return false;
+        return true;
+    }
+
+    /// <summary>
+    /// 真实画面像素自检（约 1.5ms）：抓取 Shell_TrayWnd 空白区域及其上方 8px 桌面/窗口像素对比。
+    /// 仅当任务栏整体呈现均匀纯黑/暗块且上方内容明显更亮（证明透明未生效、黑不溜秋）时才返回 true，
+    /// 深色壁纸或全屏窗口场景下零误判。
+    /// </summary>
+    public static bool IsTaskbarVisuallyStuckDark(string targetMode)
+    {
+        if (IsWindows10 || targetMode == "Off") return false;
+
+        try
+        {
+            // Dynamic 模式下如果有最大化窗口，任务栏变深灰毛玻璃是预期行为，跳过检测
+            if (targetMode == "Dynamic")
+            {
+                IntPtr fg = GetForegroundWindow();
+                if (fg != IntPtr.Zero && IsZoomed(fg)) return false;
+            }
+
+            IntPtr tb = FindWindow("Shell_TrayWnd", null);
+            if (tb == IntPtr.Zero || !IsWindowVisible(tb)) return false;
+            if (!GetWindowRect(tb, out RECT r)) return false;
+
+            int w = r.Right - r.Left;
+            int h = r.Bottom - r.Top;
+            if (w < 400 || h < 24 || r.Top < 200) return false;
+
+            int capY = r.Top - 10;
+            int capH = h + 10;
+
+            IntPtr hdcScreen = GetDC(IntPtr.Zero);
+            if (hdcScreen == IntPtr.Zero) return false;
+            IntPtr hdcMem = IntPtr.Zero;
+            IntPtr hBmp = IntPtr.Zero;
+            IntPtr hOld = IntPtr.Zero;
+            try
+            {
+                hdcMem = CreateCompatibleDC(hdcScreen);
+                if (hdcMem == IntPtr.Zero) return false;
+
+                var bmi = new BITMAPINFO
+                {
+                    bmiHeader = new BITMAPINFOHEADER
+                    {
+                        biSize = (uint)Marshal.SizeOf<BITMAPINFOHEADER>(),
+                        biWidth = w,
+                        biHeight = -capH, // top-down DIB
+                        biPlanes = 1,
+                        biBitCount = 32,
+                        biCompression = 0
+                    }
+                };
+                hBmp = CreateDIBSection(hdcMem, ref bmi, 0, out IntPtr bits, IntPtr.Zero, 0);
+                if (hBmp == IntPtr.Zero || bits == IntPtr.Zero) return false;
+
+                hOld = SelectObject(hdcMem, hBmp);
+                if (!BitBlt(hdcMem, 0, 0, w, capH, hdcScreen, r.Left, capY, SRCCOPY)) return false;
+
+                int stride = w * 4;
+                int yAbove = 2;              // r.Top - 8
+                int yTopIn = 10 + 5;         // r.Top + 5
+                int yMidIn = 10 + h / 2;     // r.Top + h/2
+
+                // 在任务栏左右两侧空白区采样 20 个点（避开左小组件、居中图标区与右系统托盘）
+                Span<int> xs = stackalloc int[20];
+                for (int i = 0; i < 10; i++) xs[i] = (int)(w * (0.10 + i * 0.017));
+                for (int i = 0; i < 10; i++) xs[10 + i] = (int)(w * (0.72 + i * 0.013));
+
+                int valid = 0;
+                int pitchBlackCount = 0;
+                int darkLimit = targetMode == "Acrylic" ? 8 : 34;
+
+                Span<int> inR = stackalloc int[20];
+                Span<int> inG = stackalloc int[20];
+                Span<int> inB = stackalloc int[20];
+                Span<int> abR = stackalloc int[20];
+                Span<int> abG = stackalloc int[20];
+                Span<int> abB = stackalloc int[20];
+
+                for (int i = 0; i < 20; i++)
+                {
+                    int x = Math.Clamp(xs[i], 4, w - 5);
+                    int offA = yAbove * stride + x * 4;
+                    int offT = yTopIn * stride + x * 4;
+                    int offM = yMidIn * stride + x * 4;
+
+                    byte tB = Marshal.ReadByte(bits, offT);
+                    byte tG = Marshal.ReadByte(bits, offT + 1);
+                    byte tR = Marshal.ReadByte(bits, offT + 2);
+
+                    byte mB = Marshal.ReadByte(bits, offM);
+                    byte mG = Marshal.ReadByte(bits, offM + 1);
+                    byte mR = Marshal.ReadByte(bits, offM + 2);
+
+                    // 排除恰好命中图标/按钮的点（任务栏上下两行差异过大则跳过）
+                    if (Math.Abs(tR - mR) + Math.Abs(tG - mG) + Math.Abs(tB - mB) > 18) continue;
+
+                    byte aB = Marshal.ReadByte(bits, offA);
+                    byte aG = Marshal.ReadByte(bits, offA + 1);
+                    byte aR = Marshal.ReadByte(bits, offA + 2);
+
+                    inR[valid] = mR; inG[valid] = mG; inB[valid] = mB;
+                    abR[valid] = aR; abG[valid] = aG; abB[valid] = aB;
+                    if (mR <= 6 && mG <= 6 && mB <= 6) pitchBlackCount++;
+                    valid++;
+                }
+
+                if (valid < 10) return false;
+
+                // 计算任务栏采样点的均值颜色并判断是否为均匀暗黑实色条
+                int sumR = 0, sumG = 0, sumB = 0;
+                for (int i = 0; i < valid; i++) { sumR += inR[i]; sumG += inG[i]; sumB += inB[i]; }
+                int avgR = sumR / valid, avgG = sumG / valid, avgB = sumB / valid;
+
+                if (avgR > darkLimit || avgG > darkLimit || avgB > darkLimit) return false;
+
+                int flatDark = 0;
+                int aboveBrighter = 0;
+                for (int i = 0; i < valid; i++)
+                {
+                    if (Math.Abs(inR[i] - avgR) + Math.Abs(inG[i] - avgG) + Math.Abs(inB[i] - avgB) <= 14)
+                        flatDark++;
+
+                    int inLum = (inR[i] + inG[i] + inB[i]) / 3;
+                    int abLum = (abR[i] + abG[i] + abB[i]) / 3;
+                    int delta = Math.Abs(abR[i] - inR[i]) + Math.Abs(abG[i] - inG[i]) + Math.Abs(abB[i] - inB[i]);
+                    if (delta >= 42 && abLum >= inLum + 14)
+                        aboveBrighter++;
+                }
+
+                bool isUniformDarkBar = flatDark * 100 >= valid * 85;
+                if (!isUniformDarkBar) return false;
+
+                // 场景 A：任务栏几乎整条是纯黑 (RGB<=6)，且上方至少 3 处存在可见亮色画面
+                if (pitchBlackCount * 100 >= valid * 85 && aboveBrighter >= 3)
+                    return true;
+
+                // 场景 B：任务栏整条是均匀暗黑实色块 (RGB<=34)，且上方至少 35% 区域明显比任务栏更亮
+                if (aboveBrighter * 100 >= valid * 35 && aboveBrighter >= 4)
+                    return true;
+
+                return false;
+            }
+            finally
+            {
+                if (hOld != IntPtr.Zero && hdcMem != IntPtr.Zero) SelectObject(hdcMem, hOld);
+                if (hBmp != IntPtr.Zero) DeleteObject(hBmp);
+                if (hdcMem != IntPtr.Zero) DeleteDC(hdcMem);
+                ReleaseDC(IntPtr.Zero, hdcScreen);
+            }
+        }
+        catch
+        {
+            return false;
         }
     }
 
@@ -352,14 +646,17 @@ public sealed class TaskbarTransparencyService : IDisposable
         _probeTimer.Start();
     }
 
-    private async Task ExecuteExplorerRestartAsync()
+    private async Task ExecuteExplorerRestartAsync(bool isAutoHeal = false)
     {
         if (_disposed || _restartingExplorer) return;
         _restartingExplorer = true;
+        _blackStreak = 0;
 
         try
         {
-            SetStatus("正在重启资源管理器以注入透明…");
+            SetStatus(isAutoHeal
+                ? "检测到任务栏变黑异常，正在自动刷新恢复透明…"
+                : "正在重启资源管理器以注入透明…");
 
             await Task.Run(() =>
             {
@@ -392,6 +689,7 @@ public sealed class TaskbarTransparencyService : IDisposable
                 EnsureExtracted();
                 WriteSettings(_mode);
                 StartEngine();
+                _engineStartUtc = DateTime.UtcNow;
                 StartWatch();
             }
 
@@ -402,7 +700,7 @@ public sealed class TaskbarTransparencyService : IDisposable
 
             bool ok = IsTapInjected();
             SetStatus(ok
-                ? ActiveStatusText(_mode, "已生效")
+                ? ActiveStatusText(_mode, isAutoHeal ? "已自动刷新生效" : "已生效")
                 : ActiveStatusText(_mode, "已重启资源管理器"));
         }
         catch (Exception ex)
@@ -730,7 +1028,34 @@ public sealed class TaskbarTransparencyService : IDisposable
     private void OnWatchTick(object? sender, EventArgs e)
     {
         if (_mode == "Off") { _watch?.Stop(); return; }
-        if (!IsEngineRunning() && _proc == null && !_restartingExplorer) Apply(_mode, force: true);
+        if (_restartingExplorer) return;
+
+        if (!IsEngineRunning() && _proc == null)
+        {
+            Apply(_mode, force: true);
+            return;
+        }
+
+        // 启动稳定 4 秒后，低频巡检任务栏是否意外变黑/失效；连续 2 次确认异常且未超过冷却期才自动刷新一次
+        if (!IsWindows10 && (DateTime.UtcNow - _engineStartUtc).TotalSeconds >= 4 && CanAutoHealNow())
+        {
+            if (IsTaskbarVisuallyStuckDark(_mode))
+            {
+                _blackStreak++;
+                if (_blackStreak >= 2)
+                {
+                    _blackStreak = 0;
+                    _autoHealCount++;
+                    _lastAutoHealUtc = DateTime.UtcNow;
+                    _autoRestartedOnce = true;
+                    _ = ExecuteExplorerRestartAsync(isAutoHeal: true);
+                }
+            }
+            else
+            {
+                _blackStreak = 0;
+            }
+        }
     }
 
     /// <summary>只关真正的欢迎/安装窗，绝不碰 TTB_WorkerWindow / TrayWindow。</summary>
@@ -852,6 +1177,8 @@ public sealed class TaskbarTransparencyService : IDisposable
     public void Dispose()
     {
         _disposed = true;
+        try { Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged; } catch { }
+        try { Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged; } catch { }
         if (IsWindows10)
         {
             try { LegacyTaskbarAccentService.Instance.Dispose(); } catch { }
@@ -859,7 +1186,9 @@ public sealed class TaskbarTransparencyService : IDisposable
         _watch?.Stop();
         _welcomeTimer?.Stop();
         _probeTimer?.Stop();
+        _visualVerifyTimer?.Stop();
         StopEngine();
-        RestoreSystemAccent();
+        // Win11 下关闭 TranslucentTB 会自动干净还原任务栏，不可再调用 Win10 SWCA 导致变黑
+        if (IsWindows10) RestoreSystemAccent();
     }
 }

@@ -17,7 +17,7 @@ namespace AuraDockSetup;
 public partial class MainWindow : Window
 {
     private const string AppName = "AuraDock";
-    private const string AppVersion = "4.5.0";
+    private const string AppVersion = "4.6.0";
     private const string UninstallRegKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\AuraDock";
     private const string RunRegKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
     private const string ExitEventName = @"Local\AuraDock_Exit_9F2A";
@@ -52,11 +52,73 @@ public partial class MainWindow : Window
     [DllImport("user32.dll")]
     private static extern bool EnumWindows(EnumWindowsProc cb, IntPtr lParam);
 
+    private const uint SHCNE_ASSOCCHANGED = 0x08000000;
+    private const uint SHCNE_UPDATEITEM = 0x00002000;
+    private const uint SHCNF_IDLIST = 0x0000;
+    private const uint SHCNF_PATHW = 0x0005;
+    private const uint WM_SETICON = 0x0080;
+    private const int SM_CXSMICON = 49;
+    private const int SM_CYSMICON = 50;
+    private const int SM_CXICON = 11;
+    private const int SM_CYICON = 12;
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern void SHChangeNotify(uint wEventId, uint uFlags, IntPtr dwItem1, IntPtr dwItem2);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern void SHChangeNotify(uint wEventId, uint uFlags, string dwItem1, IntPtr dwItem2);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr LoadImage(IntPtr hinst, IntPtr lpszName, uint uType, int cx, int cy, uint fuLoad);
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int nIndex);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr GetModuleHandle(string? lpModuleName);
+
+    private void SyncInstallerWindowIcons()
+    {
+        SourceInitialized += (_, _) =>
+        {
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+            if (hwnd == IntPtr.Zero) return;
+            IntPtr hMod = GetModuleHandle(null);
+            int smX = Math.Max(16, GetSystemMetrics(SM_CXSMICON));
+            int smY = Math.Max(16, GetSystemMetrics(SM_CYSMICON));
+            int lgX = Math.Max(32, GetSystemMetrics(SM_CXICON));
+            int lgY = Math.Max(32, GetSystemMetrics(SM_CYICON));
+            IntPtr hSmall = LoadImage(hMod, new IntPtr(32512), 1, smX, smY, 0);
+            IntPtr hBig = LoadImage(hMod, new IntPtr(32512), 1, lgX, lgY, 0);
+            if (hSmall != IntPtr.Zero) SendMessage(hwnd, WM_SETICON, IntPtr.Zero, hSmall);
+            if (hBig != IntPtr.Zero) SendMessage(hwnd, WM_SETICON, new IntPtr(1), hBig);
+        };
+    }
+
+    private static void RefreshShellIconCache(string installDir)
+    {
+        try
+        {
+            string exe = Path.Combine(installDir, "AuraDock.exe");
+            string deskLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "AuraDock.lnk");
+            string startLnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), AppName, "AuraDock.lnk");
+            if (File.Exists(exe)) SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, exe, IntPtr.Zero);
+            if (File.Exists(deskLnk)) SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, deskLnk, IntPtr.Zero);
+            if (File.Exists(startLnk)) SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, startLnk, IntPtr.Zero);
+            SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, IntPtr.Zero, IntPtr.Zero);
+        }
+        catch { }
+    }
+
     #endregion
 
-    public MainWindow(bool uninstallMode, bool isTempWorker, string? explicitDir)
+    public MainWindow(bool uninstallMode, bool isTempWorker, string? explicitDir, bool autoUpdate = false)
     {
         InitializeComponent();
+        SyncInstallerWindowIcons();
 
         _uninstallMode = uninstallMode;
         _isTempWorker = isTempWorker;
@@ -66,6 +128,25 @@ public partial class MainWindow : Window
 
         Closed += OnWindowClosed;
         InitView();
+
+        if (autoUpdate && !uninstallMode)
+        {
+            Loaded += async (_, _) =>
+            {
+                await Task.Delay(350);
+                if (!_busy && !_completed)
+                    await RunInstallAsync();
+            };
+        }
+    }
+
+    private void InnerClipGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (e.NewSize.Width > 2 && e.NewSize.Height > 2)
+        {
+            InnerClipGrid.Clip = new System.Windows.Media.RectangleGeometry(
+                new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 21, 21);
+        }
     }
 
     private void InitView()
@@ -98,7 +179,7 @@ public partial class MainWindow : Window
             if (alreadyInstalled)
             {
                 ModeBadgeText.Text = "覆盖更新";
-                SubtitleText.Text = "检测到已有版本 · 更新将保留你的应用栏图标与全部配置";
+                SubtitleText.Text = "检测到已有版本 · 更新将保留全部配置与桌面图标";
                 ActionBtn.Content = "立即更新";
             }
             else
@@ -116,20 +197,22 @@ public partial class MainWindow : Window
         _runtimeReady = RuntimeDownloader.HasNet8DesktopRuntimeX64();
         if (_runtimeReady)
         {
-            RuntimePill.Background = new SolidColorBrush(Color.FromArgb(0x28, 0x22, 0xC5, 0x5E));
-            RuntimePillText.Foreground = new SolidColorBrush(Color.FromRgb(0x4A, 0xDE, 0x80));
-            RuntimePillText.Text = "已就绪";
+            RuntimePill.Background = new SolidColorBrush(Color.FromArgb(0x22, 0x1E, 0x75, 0x63));
+            RuntimePill.BorderBrush = new SolidColorBrush(Color.FromArgb(0x45, 0x1E, 0x75, 0x63));
+            RuntimePillText.Foreground = new SolidColorBrush(Color.FromRgb(0x1B, 0x6B, 0x5A));
+            RuntimePillText.Text = "✓ 已就绪";
             RuntimeDescText.Text = "系统已安装 .NET 8 桌面运行时，可直接秒速安装。";
             bool isUpgrade = File.Exists(Path.Combine(_targetDir, "AuraDock.exe"));
             StatusText.Text = isUpgrade
                 ? "准备就绪，点击右侧「立即更新」开始升级。"
                 : "准备就绪，点击右侧「立即安装」开始安装。";
-            DetailText.Text = "安装体积仅约 3 MB，普通权限完成安装，不破坏桌面拖拽入栏。";
+            DetailText.Text = "安装体积仅约 4 MB，普通权限安装并保留桌面快捷方式与全部配置。";
         }
         else
         {
-            RuntimePill.Background = new SolidColorBrush(Color.FromArgb(0x30, 0xF5, 0x9E, 0x0B));
-            RuntimePillText.Foreground = new SolidColorBrush(Color.FromRgb(0xFB, 0xBF, 0x24));
+            RuntimePill.Background = new SolidColorBrush(Color.FromArgb(0x26, 0xD9, 0x77, 0x45));
+            RuntimePill.BorderBrush = new SolidColorBrush(Color.FromArgb(0x52, 0xD9, 0x77, 0x45));
+            RuntimePillText.Foreground = new SolidColorBrush(Color.FromRgb(0xB4, 0x53, 0x24));
             RuntimePillText.Text = "将自动补齐";
             RuntimeDescText.Text = "当前电脑未装 .NET 8，点安装后将通过中国大陆直连多线路自动下载并静默安装（约 55 MB，无需梯子）。";
             StatusText.Text = "安装时会自动为您下载配置微软官方 .NET 8 运行时。";
@@ -343,16 +426,17 @@ public partial class MainWindow : Window
             catch { }
 
             SetProgress(0.96);
-            StatusText.Text = "正在创建快捷方式与卸载入口…";
+            StatusText.Text = "正在创建快捷方式、刷新图标缓存与卸载入口…";
             CreateShortcuts(installDir, StartMenuCheck.IsChecked == true, DesktopShortcutCheck.IsChecked == true);
             RegisterUninstall(installDir);
             ApplyAutoStart(installDir, AutoStartCheck.IsChecked == true);
+            RefreshShellIconCache(installDir);
 
             SetProgress(1.0);
             _completed = true;
             StatusText.Text = $"安装完成！（已写入 {extracted} 个程序文件）";
             SpeedText.Text = "v" + AppVersion;
-            DetailText.Text = $"安装目录：{installDir}\n可在「开始菜单 → AuraDock」或「系统设置 → 应用」中随时启动或彻底卸载。";
+            DetailText.Text = $"安装目录：{installDir}\n桌面 / 任务栏 / 系统托盘图标已同步刷新。";
             ActionBtn.Content = "完成";
 
             if (LaunchAfterCheck.IsChecked == true)
@@ -360,7 +444,7 @@ public partial class MainWindow : Window
                 string exe = Path.Combine(installDir, "AuraDock.exe");
                 if (File.Exists(exe))
                 {
-                    Process.Start(new ProcessStartInfo(exe)
+                    Process.Start(new ProcessStartInfo(exe, "--show-panel --upgraded")
                     {
                         UseShellExecute = true,
                         WorkingDirectory = installDir
@@ -692,7 +776,7 @@ public partial class MainWindow : Window
             shortcut.Arguments = args;
             shortcut.Description = description;
             shortcut.WorkingDirectory = workDir;
-            shortcut.IconLocation = Path.Combine(workDir, "AuraDock.exe");
+            shortcut.IconLocation = Path.Combine(workDir, "AuraDock.exe") + ",0";
             shortcut.Save();
         }
         catch { }

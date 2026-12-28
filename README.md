@@ -7,7 +7,7 @@
   <p>
     <img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D4?style=flat-square&logo=windows" alt="Platform" />
     <img src="https://img.shields.io/badge/.NET-8.0%20WPF-512BD4?style=flat-square&logo=dotnet" alt=".NET 8 WPF" />
-    <img src="https://img.shields.io/badge/Installer-~2.5%20MB%20Single%20EXE-19D2F2?style=flat-square" alt="Installer Size" />
+    <img src="https://img.shields.io/badge/Installer-~3.8%20MB%20Single%20EXE-E37E4B?style=flat-square" alt="Installer Size" />
     <img src="https://img.shields.io/badge/License-GPL--3.0-BD30C7?style=flat-square" alt="License GPL-3.0" />
   </p>
 </div>
@@ -24,7 +24,9 @@
 | **🕰️ 手写花体时钟 & 🔊 双音频律动** | 内置 Great Vibes / Alex Brush 手写英/中日期时钟；配备**短白色圆点音频条**与**长条紫青霓虹频谱**，共享单路 NAudio WASAPI 回路采集（双关闭时自动停采，零额外占用）。 |
 | **🪟 任务栏透明 & 双击隐藏图标** | **双引擎自适应**：Win11 走内嵌便携版 TranslucentTB 的 TAP 注入（智能检测，避免无谓闪屏，支持一键刷新）；**Win10 走原生 `SetWindowCompositionAttribute` 合成，无需注入、不重启资源管理器**。两平台均支持关闭 / 全透明 / 毛玻璃 / 动态四档；支持桌面空白处双击隐藏/显示桌面图标（异常或正常退出自动恢复）。 |
 | **⚡ 一键系统优化（黑洞吞噬引擎）** | 原生 C# 复刻精选 **26 项**安全可回滚优化（零第三方可执行文件、零杀毒误报），自动识别 **Win10 / Win11** 分流应用专属策略；配备 **60fps 黑洞吞噬进度动画**、按需 UAC 提权执行器与 `NamedPipe` 实时日志；优化前自动保存基线快照支持一键还原，并内置加盐 `SHA-256` 独立密码门（仅优化功能受保护）。 |
-| **🫧 仿 iOS 触感音效 & 像素萌宠打赏页** | 控制中心支持任务栏显示与最小化，操作配备 7~56ms 程序化合成为主的轻柔触感音效与弹簧回弹动效；顶部内置低调精致的「支持作者」弹窗与可戳动跳跃的像素萌宠乐园。 |
+| **🏺 暖白陶瓷美学 & 3D 极光星球** | 全套界面与安装器统一为温润暖白陶釉风格，配备 **8 枚**无黑框 3D 悬浮陶瓷功能小件、骨瓷底座 Dock，以及可鼠标 **360° 自由拖拽旋转、悬停注视、轻点互动**的 **60fps 极光陶瓷星球**。 |
+| **🔄 应用内自动更新 & 📮 问题反馈** | 启动静默联网检测 GitHub 最新版本，支持国内镜像/代理多路由下载、`SHA-256` 校验与 `--auto-update` 无感升级；内置直达作者邮箱的问题反馈弹窗（自动附带脱敏环境摘要并兜底复制剪贴板）。 |
+| **🫧 仿 iOS 触感音效 & 像素萌宠打赏页** | 控制中心支持任务栏显示与最小化，操作配备 7~56ms 程序化合成为主的轻柔触感音效与弹簧回弹动效；顶部内置低调精致的「支持作者」弹窗与可戳动跳跃的像素萌宠乐园，左上角图标连点 10 次还藏有小彩蛋。 |
 
 ---
 
@@ -53,7 +55,7 @@
 ## 🚀 安装与使用 · Quick Start
 
 ### 方式一：直接下载单文件安装器（推荐普通用户）
-1. 前往本仓库右侧 **[Releases](../../releases)** 下载最新的 `AuraDockSetup_v4.5.0.exe`（仅约 **2.7 MB**，零多余捆绑）。
+1. 前往本仓库右侧 **[Releases](../../releases)** 下载最新的 `AuraDockSetup_v4.6.0.exe`（仅约 **3.8 MB**，零多余捆绑）。
 2. 双击运行安装：
    - 安装器基于 Windows 系统自带的 `.NET Framework 4.7.2` 编写，**全新系统可直接打开**。
    - 若本机尚未安装 `.NET 8 Desktop Runtime (x64)`，引导程序会优先通过微软中国边缘 CDN（**6 线程并发国内直连，无需梯子实测 ~4 MB/s**）自动下载并静默安装运行时，随后自动启动 AuraDock。
@@ -66,6 +68,14 @@
   powershell -ExecutionPolicy Bypass -File .\tools\sync_cn_wallpapers.ps1 -PublicBaseUrl "https://你的CDN域名/auradock-wallpapers"
   ```
   将生成的 `cn_wallpapers_pack` 上传至腾讯云 COS / 阿里云 OSS / 七牛云后，在 AuraDock 壁纸库右上角点击 🌐 **「壁纸源设置」** 填入 `catalog.json` 地址即可全局免梯高速下载。
+
+### 🆕 v4.6.0 更新亮点
+- **全面升级「暖白陶釉陶瓷美学」**：弃用旧版暗黑风，将控制中心、左侧动态壁纸库、一键系统优化、更新/反馈/彩蛋/支持作者弹窗、全局右键菜单及单文件安装器全部统一为温润米白陶釉风格；新增 **8 枚**纯透明无黑框 3D 悬浮陶瓷功能小件与默认开启的「温润骨瓷底座」Dock。
+- **60fps 可交互 3D 极光陶瓷星球**：在控制中心与安装器中自研纯原生 WPF 射线球体 + 3D 倾斜窑变瓷环控件，支持鼠标按住 **360° 自由拖拽旋转**、松手惯性滑行、悬停目光跟随眨眼与轻点弹性涟漪互动（收起托盘后后台 0 CPU 占用）。
+- **无边框满幅「白瓷三珠」主图标 & 四处完全统一**：升级 7 帧原生 DIB+PNG 混合格式 `app.ico`（`16~64px` 无损位图 + `128/256px` PNG），去掉外圈留白与灰黑阴影边；同步窗口 `WM_SETICON` 并刷新 Shell 图标缓存，使桌面快捷方式、任务栏、溢出托盘与安装器图标大小与造型完全一致。
+- **Win11 任务栏变黑自动检测与自愈**：修复 Win11 下退出时误调 Win10 `RestoreSystemAccent()` 破坏合成层的问题，并新增约 1.5ms 的真实任务栏画面像素自检——升级或切换系统主题/分辨率后若检测到任务栏黑不溜秋，将自动刷新一次任务栏恢复透明。
+- **应用内 GitHub 自动更新**：启动 4.5 秒后静默检查新版本（控制中心红点与托盘菜单提醒），支持直连 / 代理 / 国内加速镜像多路由下载、`SHA-256` 校验与 `--auto-update` 一键覆盖升级。
+- **问题反馈弹窗 & 10 连击小彩蛋**：新增直达作者邮箱（`3556771439@qq.com`）的双通道问题反馈弹窗（自动复制内容 + 唤起邮件客户端 + QQ 邮箱网页版 / GitHub Issues 兜底）；连续点击控制中心左上角主图标 10 次即可解锁隐藏彩蛋。
 
 ### 🆕 v4.5.0 更新亮点
 - **全新「一键系统优化」（黑洞吞噬引擎）**：控制中心顶部新增独立入口，自动通过 `RtlGetVersion` 识别 Win10 / Win11 宿主机并匹配专属 **26 项**安全可回滚优化策略（性能/游戏调度、NTFS/TCP 调优、Edge/Chrome/Office/VS/NVIDIA 遥测净化、冗余诊断服务与计划任务精简、Windows 更新手动通知/禁 P2P/禁自动重启、深度临时/着色器/更新残留与 DNS 清理）。

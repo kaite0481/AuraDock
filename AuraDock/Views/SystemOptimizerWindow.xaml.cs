@@ -97,9 +97,9 @@ public partial class SystemOptimizerWindow : Window
             {
                 Margin = new Thickness(0, 0, 0, 7),
                 Padding = new Thickness(12, 9.5, 12, 9.5),
-                CornerRadius = new CornerRadius(12),
-                Background = new SolidColorBrush(Color.FromArgb(0x13, 0xFF, 0xFF, 0xFF)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x20, 0xFF, 0xFF, 0xFF)),
+                CornerRadius = new CornerRadius(14),
+                Background = new SolidColorBrush(Color.FromArgb(0xF2, 0xFF, 0xFC, 0xF7)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x1C, 0x44, 0x34, 0x24)),
                 BorderThickness = new Thickness(1)
             };
 
@@ -134,14 +134,14 @@ public partial class SystemOptimizerWindow : Window
             textStack.Children.Add(new TextBlock
             {
                 Text = g.Title,
-                Foreground = new SolidColorBrush(Color.FromRgb(0xF5, 0xF7, 0xFA)),
+                Foreground = new SolidColorBrush(Color.FromRgb(0x24, 0x1D, 0x17)),
                 FontSize = 12,
-                FontWeight = FontWeights.SemiBold
+                FontWeight = FontWeights.Bold
             });
             textStack.Children.Add(new TextBlock
             {
                 Text = g.Description,
-                Foreground = new SolidColorBrush(Color.FromRgb(0x9A, 0xA2, 0xB4)),
+                Foreground = new SolidColorBrush(Color.FromRgb(0x6E, 0x61, 0x55)),
                 FontSize = 10.3,
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 2, 0, 0),
@@ -154,7 +154,7 @@ public partial class SystemOptimizerWindow : Window
                 Text = "\uE73E",
                 FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
                 FontSize = 11.5,
-                Foreground = new SolidColorBrush(Color.FromRgb(0x6E, 0xE7, 0xB7)),
+                Foreground = new SolidColorBrush(Color.FromRgb(0x1B, 0x6B, 0x5A)),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(8, 0, 2, 0)
             };
@@ -194,7 +194,7 @@ public partial class SystemOptimizerWindow : Window
         if (LockErrorText.Visibility == Visibility.Visible)
         {
             LockErrorText.Visibility = Visibility.Collapsed;
-            PasswordFieldBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(0x3A, 0x63, 0x84, 0xDE));
+            PasswordFieldBorder.BorderBrush = new SolidColorBrush(Color.FromArgb(0x28, 0x44, 0x34, 0x24));
         }
     }
 
@@ -220,7 +220,7 @@ public partial class SystemOptimizerWindow : Window
         {
             UiFeedbackService.PlayTap();
             LockErrorText.Visibility = Visibility.Visible;
-            PasswordFieldBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(0xFB, 0x71, 0x85));
+            PasswordFieldBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(0xC5, 0x30, 0x30));
 
             var shake = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(320) };
             shake.KeyFrames.Add(new EasingDoubleKeyFrame(-7, KeyTime.FromPercent(0.18)));
@@ -586,8 +586,8 @@ public partial class SystemOptimizerWindow : Window
             FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
             FontSize = 10,
             Foreground = new SolidColorBrush(success
-                ? Color.FromRgb(0x34, 0xD3, 0x99)
-                : Color.FromRgb(0xFB, 0xBF, 0x24)),
+                ? Color.FromRgb(0x1B, 0x6B, 0x5A)
+                : Color.FromRgb(0xB4, 0x53, 0x24)),
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 1, 7, 0)
         };
@@ -596,7 +596,7 @@ public partial class SystemOptimizerWindow : Window
         var msg = new TextBlock
         {
             Text = text,
-            Foreground = new SolidColorBrush(Color.FromRgb(0xCB, 0xD5, 0xE1)),
+            Foreground = new SolidColorBrush(Color.FromRgb(0x3D, 0x34, 0x2C)),
             FontSize = 10.3,
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center
@@ -611,7 +611,7 @@ public partial class SystemOptimizerWindow : Window
             var badge = new TextBlock
             {
                 Text = $"+{SystemOptimizerCatalog.FormatBytes(freedBytes)}",
-                Foreground = new SolidColorBrush(Color.FromRgb(0x6E, 0xE7, 0xB7)),
+                Foreground = new SolidColorBrush(Color.FromRgb(0x1B, 0x6B, 0x5A)),
                 FontSize = 10,
                 FontWeight = FontWeights.SemiBold,
                 Margin = new Thickness(8, 0, 2, 0),

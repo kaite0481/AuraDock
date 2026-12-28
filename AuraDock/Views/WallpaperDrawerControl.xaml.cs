@@ -460,11 +460,11 @@ public partial class WallpaperDrawerControl : UserControl
                          WallpaperCatalogService.Instance.HasCustomMirror;
         HeaderSubText.Text = hasCustom ? "国内高速源 · 多线程" : "多线程直连加速";
         SourceBtn.Foreground = new SolidColorBrush(hasCustom
-            ? Color.FromRgb(0x4A, 0xDE, 0x80)
-            : Color.FromRgb(0xC9, 0xD0, 0xDE));
+            ? Color.FromRgb(0x1B, 0x6B, 0x5A)
+            : Color.FromRgb(0x53, 0x47, 0x3B));
         SourceBtn.BorderBrush = new SolidColorBrush(hasCustom
-            ? Color.FromArgb(0x66, 0x4A, 0xDE, 0x80)
-            : Color.FromArgb(0x1E, 0xFF, 0xFF, 0xFF));
+            ? Color.FromArgb(0x55, 0x1E, 0x75, 0x63)
+            : Color.FromArgb(0x1E, 0x44, 0x34, 0x24));
     }
 
     private void SourceBtn_Click(object sender, RoutedEventArgs e)

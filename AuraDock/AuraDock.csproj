@@ -10,9 +10,9 @@
     <ApplicationIcon>Assets\Icons\app.ico</ApplicationIcon>
     <AssemblyName>AuraDock</AssemblyName>
     <RootNamespace>AuraDock</RootNamespace>
-    <Version>4.5.0</Version>
-    <AssemblyVersion>4.5.0.0</AssemblyVersion>
-    <FileVersion>4.5.0.0</FileVersion>
+    <Version>4.6.0</Version>
+    <AssemblyVersion>4.6.0.0</AssemblyVersion>
+    <FileVersion>4.6.0.0</FileVersion>
     <Product>AuraDock</Product>
     <AssemblyTitle>AuraDock</AssemblyTitle>
     <Company>AuraDock</Company>
@@ -35,6 +35,15 @@
     <Resource Include="Assets\Fonts\GreatVibes-Regular.ttf" />
     <Resource Include="Assets\Fonts\AlexBrush-Regular.ttf" />
     <Resource Include="Assets\Icons\app.ico" />
+    <Resource Include="Assets\Icons\app_logo.png" />
+    <Resource Include="Assets\Icons\3d\ic_optimizer.png" />
+    <Resource Include="Assets\Icons\3d\ic_dock.png" />
+    <Resource Include="Assets\Icons\3d\ic_clock.png" />
+    <Resource Include="Assets\Icons\3d\ic_short_vis.png" />
+    <Resource Include="Assets\Icons\3d\ic_long_vis.png" />
+    <Resource Include="Assets\Icons\3d\ic_update.png" />
+    <Resource Include="Assets\Icons\3d\ic_feedback.png" />
+    <Resource Include="Assets\Icons\3d\ic_secret.png" />
     <Resource Include="Assets\Images\support_wechat_qr.png" />
   </ItemGroup>
 

@@ -25,6 +25,8 @@ public partial class App : Application
 
         bool uninstallMode = false;
         bool isTempWorker = false;
+        bool autoUpdate = false;
+        string? previewPath = null;
         string? targetDir = null;
 
         for (int i = 0; i < e.Args.Length; i++)
@@ -35,12 +37,27 @@ public partial class App : Application
             {
                 uninstallMode = true;
             }
+            else if (arg.Equals("--auto-update", StringComparison.OrdinalIgnoreCase))
+            {
+                autoUpdate = true;
+            }
+            else if (arg.Equals("--preview", StringComparison.OrdinalIgnoreCase) && i + 1 < e.Args.Length)
+            {
+                previewPath = e.Args[++i];
+            }
             else if (arg.Equals("/uninstall-worker", StringComparison.OrdinalIgnoreCase))
             {
                 uninstallMode = true;
                 isTempWorker = true;
                 if (i + 1 < e.Args.Length) targetDir = e.Args[++i];
             }
+        }
+
+        if (!string.IsNullOrWhiteSpace(previewPath))
+        {
+            RenderPreview(previewPath!);
+            Shutdown();
+            return;
         }
 
         // 如果卸载入口是从安装目录自身启动的，自动先复制一份到 %TEMP% 再运行，
@@ -69,9 +86,43 @@ public partial class App : Application
             }
         }
 
-        var win = new MainWindow(uninstallMode, isTempWorker, targetDir);
+        var win = new MainWindow(uninstallMode, isTempWorker, targetDir, autoUpdate);
         MainWindow = win;
         win.Show();
+    }
+
+    private static void RenderPreview(string outPath)
+    {
+        try
+        {
+            var dir = Path.GetDirectoryName(outPath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+            var win = new MainWindow(false, false, null, false)
+            {
+                WindowStartupLocation = WindowStartupLocation.Manual,
+                Left = -30000,
+                Top = -30000,
+                ShowInTaskbar = false
+            };
+            win.Show();
+            win.UpdateLayout();
+            if (win.Content is FrameworkElement root)
+            {
+                root.UpdateLayout();
+                win.Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.Render, new Action(() => { }));
+                int w = Math.Max(1, (int)Math.Ceiling(root.ActualWidth));
+                int h = Math.Max(1, (int)Math.Ceiling(root.ActualHeight));
+                var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(w, h, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+                rtb.Render(root);
+                var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
+                using var fs = File.Create(outPath);
+                enc.Save(fs);
+            }
+            win.Close();
+        }
+        catch { }
     }
 
     public static string ResolveInstalledDir()

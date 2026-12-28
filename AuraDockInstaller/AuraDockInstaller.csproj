@@ -11,9 +11,9 @@
     <Prefer32Bit>false</Prefer32Bit>
     <AssemblyName>AuraDockSetup</AssemblyName>
     <RootNamespace>AuraDockSetup</RootNamespace>
-    <Version>4.5.0</Version>
-    <AssemblyVersion>4.5.0.0</AssemblyVersion>
-    <FileVersion>4.5.0.0</FileVersion>
+    <Version>4.6.0</Version>
+    <AssemblyVersion>4.6.0.0</AssemblyVersion>
+    <FileVersion>4.6.0.0</FileVersion>
     <Product>AuraDock 安装程序</Product>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -37,5 +37,6 @@
       <LogicalName>AuraDockPayload.zip</LogicalName>
     </EmbeddedResource>
     <Resource Include="app.ico" />
+    <Resource Include="app_logo.png" />
   </ItemGroup>
 </Project>
